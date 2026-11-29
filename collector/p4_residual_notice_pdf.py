@@ -16,6 +16,8 @@ def run(discovery,queue,root):
     for r in (discovery,queue):
         if r["trade_gate"]!="BLOCKED" or r["orders"]!=[] or r["executable_candidates"]!=[] or r["official_limit_certified"]!=0 or r["historical_PIT_verified"] is not False:raise ValueError("unsafe input")
     if discovery["asof"]!=queue["asof"] or discovery["asof"]!="2026-11-25":raise ValueError("epoch mismatch")
+    window=discovery.get("window_days",7)
+    if window not in (7,14):raise ValueError("invalid discovery window")
     tasks={(r["code"],r["day"]):r for r in queue["tasks"]};records=[];seen=set()
     if len(discovery["records"])>5:raise ValueError("excess scope")
     root.mkdir(parents=True,exist_ok=True)
@@ -26,7 +28,7 @@ def run(discovery,queue,root):
         out=dict(code=code,day=day,extension_sha256=r["extension_sha256"],original_notice_verified=False,official_limit_verified=False,first_publication_verified=False,fill_verified=False,attempts=[])
         for c in r["candidates"][:3]:
             url=c["url"];m=re.fullmatch(r"https://static\.cninfo\.com\.cn/finalpage/(2026-\d{2}-\d{2})/(\d+)\.PDF",url)
-            if not m or m[2]!=str(c["announcement_id"]) or not day<=m[1]<=(date.fromisoformat(day)+timedelta(days=7)).isoformat():raise ValueError("invalid source")
+            if not m or m[2]!=str(c["announcement_id"]) or not day<=m[1]<=(date.fromisoformat(day)+timedelta(days=window)).isoformat():raise ValueError("invalid source")
             p=root/(code+"-"+day+"-"+m[2]+".pdf");a=dict(url=url)
             try:
                 subprocess.run(["curl","--fail","--silent","--show-error","--connect-timeout","5","--max-time","12","--max-filesize","5000000","--output",str(p),url],check=True,capture_output=True)
