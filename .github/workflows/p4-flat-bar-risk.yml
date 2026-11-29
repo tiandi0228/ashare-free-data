@@ -7,6 +7,8 @@ on:
       - 'collector/p4_official_limit_queue.py'
       - 'collector/p4_limit_notice_leads.py'
       - 'collector/p4_notice_ledger.py'
+      - 'collector/p4_notice_retry_ledger.py'
+      - 'tests/test_p4_notice_retry_ledger.py'
       - 'tests/test_p4_notice_ledger.py'
       - 'collector/p4_residual_notice_queue.py'
       - 'collector/p4_residual_notice_discovery.py'
@@ -91,6 +93,18 @@ jobs:
             python -m collector.p4_residual_notice_discovery --queue p4-retry-queue.json --offset "$offset" --window 14 --root "p4-retry-index-$offset" --out "p4-retry-discovery-$offset.json"
             python -m collector.p4_residual_notice_pdf --discovery "p4-retry-discovery-$offset.json" --queue p4-retry-queue.json --root "p4-retry-pdf-$offset" --out "p4-retry-result-$offset.json"
           done
+      - name: Consolidate verified retry results
+        shell: bash
+        run: |
+          python -m unittest tests.test_p4_notice_retry_ledger -v
+          shopt -s nullglob
+          batches=(p4-retry-result-*.json)
+          roots=()
+          for f in "${batches[@]}"; do
+            n="${f#p4-retry-result-}"
+            roots+=("p4-retry-pdf-${n%.json}")
+          done
+          python -m collector.p4_notice_retry_ledger --ledger p4-notice-ledger.json --batches "${batches[@]}" --roots "${roots[@]}" --out p4-notice-retry-ledger.json
       - name: Apply dated general rule overlay without certifying securities
         run: python -m collector.p4_limit_rule_overlay --risk p4-flat-bar-risk.json --out p4-limit-rule-overlay.json
       - uses: actions/upload-artifact@v4
@@ -102,6 +116,7 @@ jobs:
             p4-official-limit-queue.json
             p4-limit-notice-leads.json
             p4-notice-ledger.json
+            p4-notice-retry-ledger.json
             p4-retry-*.json
             p4-retry-index-*/
             p4-retry-pdf-*/
