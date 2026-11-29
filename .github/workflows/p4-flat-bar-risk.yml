@@ -6,6 +6,8 @@ on:
       - 'collector/p4_proxy_limit_join.py'
       - 'collector/p4_official_limit_queue.py'
       - 'collector/p4_limit_notice_leads.py'
+      - 'collector/p4_notice_ledger.py'
+      - 'tests/test_p4_notice_ledger.py'
       - 'collector/p4_residual_notice_queue.py'
       - 'collector/p4_residual_notice_discovery.py'
       - 'collector/p4_residual_notice_pdf.py'
@@ -78,6 +80,10 @@ jobs:
         run: |
           python -m collector.p4_residual_notice_discovery --queue p4-residual-notice-queue.json --offset 15 --root p4-residual-index-b4 --out p4-residual-notice-discovery-b4.json
           python -m collector.p4_residual_notice_pdf --discovery p4-residual-notice-discovery-b4.json --queue p4-residual-notice-queue.json --root p4-residual-pdfs-b4 --out p4-residual-notice-pdf-b4.json
+      - name: Verify consolidated priority notice ledger
+        run: |
+          python -m unittest tests.test_p4_notice_ledger -v
+          python -m collector.p4_notice_ledger --queue p4-official-limit-queue.json --leads p4-limit-notice-leads.json --batches p4-residual-notice-pdf.json p4-residual-notice-pdf-b2.json p4-residual-notice-pdf-b3.json p4-residual-notice-pdf-b4.json --roots p4-notice-originals p4-residual-pdfs p4-residual-pdfs-b2 p4-residual-pdfs-b3 p4-residual-pdfs-b4 --out p4-notice-ledger.json
       - name: Apply dated general rule overlay without certifying securities
         run: python -m collector.p4_limit_rule_overlay --risk p4-flat-bar-risk.json --out p4-limit-rule-overlay.json
       - uses: actions/upload-artifact@v4
@@ -88,6 +94,7 @@ jobs:
             p4-proxy-limit-join.json
             p4-official-limit-queue.json
             p4-limit-notice-leads.json
+            p4-notice-ledger.json
             p4-residual-notice-queue.json
             p4-residual-notice-discovery.json
             p4-residual-notice-pdf.json
