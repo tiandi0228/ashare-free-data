@@ -46,10 +46,14 @@ jobs:
           python -m collector.p4_proxy_limit_join --frozen frozen.zip --strategy strategy.zip --risk p4-flat-bar-risk.json --out p4-proxy-limit-join.json
       - name: Prioritize unique official limit evidence tasks
         run: python -m collector.p4_official_limit_queue --risk p4-flat-bar-risk.json --join p4-proxy-limit-join.json --out p4-official-limit-queue.json
-      - name: Capture two retrospective official-channel notice originals
+      - name: Replay five pinned retrospective official notice originals
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15246475226/zip > prior-p4.zip
+          echo '80591c22caad1ebafa5db11efcd34a3970aa3ed41e44e3ddd45dae99f36f7719  prior-p4.zip' | sha256sum -c -
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
-          python -m collector.p4_limit_notice_leads --queue p4-official-limit-queue.json --root p4-notice-originals --out p4-limit-notice-leads.json
+          python -m collector.p4_limit_notice_leads --queue p4-official-limit-queue.json --root p4-notice-originals --out p4-limit-notice-leads.json --archive prior-p4.zip
       - name: Derive residual priority notice evidence tasks
         run: |
           python -m unittest tests.test_p4_residual_notice_queue -v
