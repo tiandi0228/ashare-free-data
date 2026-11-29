@@ -84,6 +84,13 @@ jobs:
         run: |
           python -m unittest tests.test_p4_notice_ledger -v
           python -m collector.p4_notice_ledger --queue p4-official-limit-queue.json --leads p4-limit-notice-leads.json --batches p4-residual-notice-pdf.json p4-residual-notice-pdf-b2.json p4-residual-notice-pdf-b3.json p4-residual-notice-pdf-b4.json --roots p4-notice-originals p4-residual-pdfs p4-residual-pdfs-b2 p4-residual-pdfs-b3 p4-residual-pdfs-b4 --out p4-notice-ledger.json
+      - name: Search only remaining notice gaps within fourteen days
+        run: |
+          python -c 'import json; p=json.load(open("p4-notice-ledger.json")); p["tasks"]=p["remaining"]; json.dump(p,open("p4-retry-queue.json","w"))'
+          for offset in $(python -c 'import json; print(*range(0,json.load(open("p4-retry-queue.json"))["remaining_notice_tasks"],5))'); do
+            python -m collector.p4_residual_notice_discovery --queue p4-retry-queue.json --offset "$offset" --window 14 --root "p4-retry-index-$offset" --out "p4-retry-discovery-$offset.json"
+            python -m collector.p4_residual_notice_pdf --discovery "p4-retry-discovery-$offset.json" --queue p4-retry-queue.json --root "p4-retry-pdf-$offset" --out "p4-retry-result-$offset.json"
+          done
       - name: Apply dated general rule overlay without certifying securities
         run: python -m collector.p4_limit_rule_overlay --risk p4-flat-bar-risk.json --out p4-limit-rule-overlay.json
       - uses: actions/upload-artifact@v4
@@ -95,6 +102,9 @@ jobs:
             p4-official-limit-queue.json
             p4-limit-notice-leads.json
             p4-notice-ledger.json
+            p4-retry-*.json
+            p4-retry-index-*/
+            p4-retry-pdf-*/
             p4-residual-notice-queue.json
             p4-residual-notice-discovery.json
             p4-residual-notice-pdf.json
