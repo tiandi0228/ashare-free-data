@@ -25,3 +25,12 @@ class ExtractTests(unittest.TestCase):
         with self.assertRaises(ValueError):extract(self.fixture(),"sh.600067")
     def test_section(self):
         with self.assertRaises(ValueError):extract(self.fixture().replace("合并利润表","母公司利润表"),"sh.600066")
+    def test_heading_typography(self):
+        t=self.fixture().replace("1、合并资产负债表","（1）合并资产负债表").replace("2026年第三季度报告","2026年三季度报告")
+        self.assertEqual(extract(t,"sh.600066")["assets"],"100.00")
+    def test_adjacent_unit_metadata(self):
+        t=self.fixture().replace("单位：元","单位：元  币种：人民币  审计类型：未经审计")
+        self.assertEqual(extract(t,"sh.600066")["revenue"],"30.00")
+    def test_mixed_unit(self):
+        t=self.fixture().replace("单位：元","单位：元  单位：万元")
+        with self.assertRaises(ValueError):extract(t,"sh.600066")
