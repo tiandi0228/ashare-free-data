@@ -9,6 +9,7 @@ from collector.p2_independent_bars import audit_csv
 from collector.p4_curated_session_exit import sessions_between
 from collector.p2_alternative_signals import classify,START,END
 from collector.p2_short_risk_proxy import observe
+from collector.p2_technical_score import score
 def gap_ok(w):
     if len(w)<21:return False
     return max(abs(D(w[i]["open"])/D(w[i-1]["close"])-1) for i in range(len(w)-20,len(w)))<=D(".03")
@@ -39,10 +40,12 @@ def run(manifest,root,packages,agg,baseline):
                     breadth[d]["valid"]+=1
                     breadth[d]["positive"]+=int(D(w[-1]["close"])>D(w[0]["close"]))
                 if i>=59 and "TREND_PULLBACK" in classify(rows[i-59:i+1]):
-                    signals.append(dict(code=c,signal_day=d,gap_ok=gap_ok(w),**observe(d,bars,cal,D(".02"),D(".06"))))
+                    s=score(rows[i-59:i+1],d)
+                    if s is None:raise ValueError("signal score unavailable")
+                    signals.append(dict(code=c,signal_day=d,gap_ok=gap_ok(w),technical_score=s["technical_score"],**observe(d,bars,cal,D(".02"),D(".06"))))
     if seen!=set(by):raise ValueError("incomplete universe")
     expected={(r["code"],r["signal_day"]):{k:v for k,v in r.items() if k!="kind"} for r in baseline["details"] if r["kind"]=="TREND_PULLBACK"}
-    actual={(r["code"],r["signal_day"]):{k:v for k,v in r.items() if k!="gap_ok"} for r in signals}
+    actual={(r["code"],r["signal_day"]):{k:v for k,v in r.items() if k not in ("gap_ok","technical_score")} for r in signals}
     if len(actual)!=len(signals) or len(expected)!=baseline["summary"]["TREND_PULLBACK"]["signals"] or actual!=expected:raise ValueError("baseline mismatch")
     daily={d:dict(breadth[d],allowed=breadth_ok(breadth[d]["positive"],breadth[d]["valid"],len(seen))) for d in cal}
     result={}
@@ -50,7 +53,13 @@ def run(manifest,root,packages,agg,baseline):
         kept=[r for r in signals if (name not in ("GAP_ONLY","BOTH") or r["gap_ok"]) and (name not in ("BREADTH_ONLY","BOTH") or daily[r["signal_day"]]["allowed"])]
         priced=[r for r in kept if r["status"]=="PRICED_EXIT_PROXY"];net=[D(r["net_capital_return_pct"]) for r in priced]
         result[name]=dict(signals=len(kept),excluded=len(signals)-len(kept),priced=len(net),positive=sum(x>0 for x in net),mean_pct=str((sum(net)/len(net)).quantize(D(".0001"))) if net else None,breaches=sum(r["loss_budget_breached"] for r in priced),status_counts=dict(Counter(r["status"] for r in kept)))
-    return dict(asof=END,summary=result,daily_breadth=daily,selected_filter=None,historical_PIT_verified=False,independent_holdout_verified=False,execution_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[])
+    strata={}
+    for low,high in ((0,59),(60,79),(80,100)):
+        group=[r for r in signals if low<=r["technical_score"]<=high]
+        priced=[r for r in group if r["status"]=="PRICED_EXIT_PROXY"];net=[D(r["net_capital_return_pct"]) for r in priced]
+        strata[f"{low}-{high}"]=dict(signals=len(group),priced=len(net),positive=sum(x>0 for x in net),mean_pct=str((sum(net)/len(net)).quantize(D(".0001"))) if net else None,breaches=sum(r["loss_budget_breached"] for r in priced))
+    if sum(r["signals"] for r in strata.values())!=len(signals):raise ValueError("score strata mismatch")
+    return dict(asof=END,summary=result,score_strata=strata,daily_breadth=daily,selected_filter=None,historical_PIT_verified=False,independent_holdout_verified=False,execution_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[])
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     for x in ("manifest","archive-epoch","packages","aggregate","baseline","out"):p.add_argument("--"+x,type=Path,required=True)
