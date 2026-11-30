@@ -4,6 +4,8 @@ on:
     paths:
       - 'collector/p2_sector_rank_contract.py'
       - 'collector/p2_industry_snapshot_probe.py'
+      - 'collector/p2_industry_interval_import.py'
+      - 'tests/test_p2_industry_interval_import.py'
       - 'tests/test_p2_industry_snapshot_probe.py'
       - 'collector/p2_sector_return_input.py'
       - 'collector/p2_market_breadth.py'
@@ -26,7 +28,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m unittest tests.test_p2_sector_rank_contract tests.test_p2_sector_return_input tests.test_p2_market_breadth -v
+      - run: python -m unittest tests.test_p2_sector_rank_contract tests.test_p2_sector_return_input tests.test_p2_market_breadth tests.test_p2_industry_interval_import -v
       - name: Verify frozen universe artifact and demonstrate missing sector evidence
         env:
           GH_TOKEN: ${{ github.token }}
