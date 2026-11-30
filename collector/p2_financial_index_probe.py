@@ -1,5 +1,5 @@
 """Official index observations do not establish historical first-publication proof."""
-import argparse,hashlib,json
+import argparse,hashlib,json,re
 from datetime import datetime,timedelta,date
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -15,9 +15,10 @@ def match(rows,source):
     r=found[0];ts=r["index_published_milliseconds_unverified"]
     if type(ts) is not int or not 0<ts<4102444800000:return dict(status="INDEX_DATE_INVALID")
     d=datetime.fromtimestamp(ts/1000,ZoneInfo("Asia/Shanghai")).date().isoformat()
-    title=r["announcement_title_unverified"]
-    if d!=day or "2026" not in title or "第三季度报告" not in title:return dict(status="INDEX_METADATA_MISMATCH",observed_date=d)
-    return dict(status="INDEX_ID_DATE_TITLE_MATCHED",observed_date=d,index_timestamp_ms=ts,announcement_id=ident)
+    title=re.sub(r"<[^>]*>","",r["announcement_title_unverified"])
+    title=re.sub(r"\s+","",title)
+    if d!=day or "2026" not in title or not any(x in title for x in ("第三季度报告","三季度报告")) or any(x in title for x in ("更正","修订","摘要","提示","补充")):return dict(status="INDEX_METADATA_MISMATCH",observed_date=d,observed_title=title)
+    return dict(status="INDEX_ID_DATE_TITLE_MATCHED",observed_date=d,observed_title=title,index_timestamp_ms=ts,announcement_id=ident)
 def run(out):
     out.mkdir(parents=True,exist_ok=True);records=[]
     for source in SOURCES:
