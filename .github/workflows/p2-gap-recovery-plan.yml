@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'collector/p2_gap_recovery_plan.py'
+      - 'collector/p2_gap_disposition.py'
+      - 'tests/test_p2_gap_disposition.py'
       - 'collector/p2_short_signal_replay.py'
       - 'collector/p2_short_horizon_proxy.py'
       - 'collector/p2_short_risk_proxy.py'
@@ -35,6 +37,8 @@ on:
     branches: [main]
     paths:
       - 'collector/p2_gap_recovery_plan.py'
+      - 'collector/p2_gap_disposition.py'
+      - 'tests/test_p2_gap_disposition.py'
       - 'collector/p2_short_signal_replay.py'
       - 'collector/p2_short_horizon_proxy.py'
       - 'collector/p2_short_risk_proxy.py'
@@ -156,6 +160,13 @@ jobs:
           assert r["orders"]==r["executable_candidates"]==[]
           print("P2_FROZEN_FULL_REPLAY: 400 batches, 3194 issuers, 3175 features, 19 gaps; provider_calls=0")
           PY
+      - name: Reconcile nineteen feature gaps against pinned P3 evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m unittest tests.test_p2_gap_disposition -v
+          gh api repos/${{ github.repository }}/actions/artifacts/15242369330/zip > p3-pinned.zip
+          python -m collector.p2_gap_disposition --aggregate p2-refresh-aggregate.json --archive p3-pinned.zip --out p2-gap-disposition.json
       - name: Replay short-horizon research signal on frozen originals
         run: python -m collector.p2_short_signal_replay --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --report p2-refresh-aggregate.json --out p2-short-signal-replay.json
       - name: Observe 3 4 5 session vendor proxies (not fills)
@@ -178,6 +189,7 @@ jobs:
             p2-refresh-checkpoint.json
             p2-batch-*/
             p2-refresh-aggregate.json
+            p2-gap-disposition.json
             p2-short-signal-replay.json
             p2-short-horizon-proxy.json
             p2-short-risk-proxy.json
