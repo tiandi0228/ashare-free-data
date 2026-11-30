@@ -25,15 +25,22 @@ def extract(text,code):
         units=re.findall(r"单位[:：](?:人民币)?(亿元|万元|千元|百元|元)",header)
         if not units or any(u!="元" for u in units):raise ValueError("unverified statement unit")
         hits=[]
+        pending=None
         for line in src:
             # Separate exact row label from numeric columns; permit explicit
             # accounting numbering and a known profit/loss explanatory suffix.
             m=NUM.search(line)
-            if not m:continue
+            if not m:
+                label=re.sub(r"\s+","",line)
+                label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
+                pending=label if label in ("营业收入","其中:营业收入","净利润","经营活动产生的现金流量净额","资产总计","负债合计") else None
+                continue
             label=re.sub(r"\s+","",line[:m.start()])
+            if not label and pending is not None:label=pending
+            pending=None
             label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
             if key=="net_profit":
-                label=re.sub(r"\((?:净亏损|亏损)以[“\"‘']?[-－][”\"’']?号填列\)$","",label)
+                label=re.sub(r"\((?:净亏损|亏损)以[“\"‘']?[-－−][”\"’']?号填列\)$","",label)
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])
             if len(vals)==n:hits.append([str(Decimal(v.replace(",","").replace("−","-"))) for v in vals])
