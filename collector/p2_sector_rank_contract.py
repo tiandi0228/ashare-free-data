@@ -20,10 +20,11 @@ def rank(asof,universe,membership,returns):
         if r.get("publication_verified") is not True or pub>cutoff or start>day or (end is not None and day>=end):continue
         if r["code"] in active:raise ValueError("overlapping membership")
         active[r["code"]]=r["sector"]
-    values={}
+    values={};seen_returns=set()
     for r in returns:
         code=r["code"]
-        if code not in scope or code in values or r["asof"]!=asof:raise ValueError("invalid return scope")
+        if code not in scope or code in seen_returns or r["asof"]!=asof:raise ValueError("invalid return scope")
+        seen_returns.add(code)
         if r.get("window_verified") is not True:continue
         v=D(str(r["return20_pct"]))
         if not v.is_finite():raise ValueError("nonfinite return")
