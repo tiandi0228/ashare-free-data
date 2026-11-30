@@ -14,6 +14,8 @@ on:
       - 'collector/p2_gap_disposition.py'
       - 'collector/p2_effective_universe.py'
       - 'collector/p2_technical_score.py'
+      - 'collector/p2_fundamental_contract.py'
+      - 'tests/test_p2_fundamental_contract.py'
       - 'tests/test_p2_technical_score.py'
       - 'tests/test_p2_effective_universe.py'
       - 'tests/test_p2_gap_disposition.py'
@@ -64,6 +66,8 @@ on:
       - 'collector/p2_gap_disposition.py'
       - 'collector/p2_effective_universe.py'
       - 'collector/p2_technical_score.py'
+      - 'collector/p2_fundamental_contract.py'
+      - 'tests/test_p2_fundamental_contract.py'
       - 'tests/test_p2_technical_score.py'
       - 'tests/test_p2_effective_universe.py'
       - 'tests/test_p2_gap_disposition.py'
@@ -243,6 +247,11 @@ jobs:
         run: |
           python -m unittest tests.test_p2_medium_budget_proxy -v
           python -m collector.p2_medium_budget_proxy --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --aggregate p2-refresh-aggregate.json --baseline p2-medium-proxy.json --out p2-medium-budget-proxy.json
+      - name: Verify fundamental evidence contract without fabricating financial data
+        run: |
+          python -m unittest tests.test_p2_fundamental_contract -v
+          printf '[]\n' > p2-fundamental-input.json
+          python -m collector.p2_fundamental_contract --input p2-fundamental-input.json --asof 2026-11-25 --out p2-fundamental-contract.json
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -256,6 +265,7 @@ jobs:
             p2-gap-disposition.json
             p2-effective-universe.json
             p2-technical-score.json
+            p2-fundamental-contract.json
             p2-short-signal-replay.json
             p2-short-horizon-proxy.json
             p2-short-risk-proxy.json
