@@ -2,7 +2,7 @@
 import re,unicodedata
 from decimal import Decimal
 NUM=re.compile(r"(?<![\w.,])[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}(?![\d.,])")
-LABELS={"revenue":("营业收入","其中：营业收入"),"net_profit":("五、净利润","四、净利润"),"operating_cash_flow":("经营活动产生的现金流量净额",),"assets":("资产总计",),"liabilities":("负债合计",)}
+LABELS={"revenue":("营业收入","其中:营业收入","其中：营业收入"),"net_profit":("五、净利润","四、净利润","三、净利润","净利润"),"operating_cash_flow":("经营活动产生的现金流量净额",),"assets":("资产总计",),"liabilities":("负债合计",)}
 HEADINGS={"balance":"合并资产负债表","income":"合并利润表","cash":"合并现金流量表"}
 def extract(text,code):
     text=unicodedata.normalize("NFKC",text)
@@ -26,12 +26,17 @@ def extract(text,code):
         if not units or any(u!="元" for u in units):raise ValueError("unverified statement unit")
         hits=[]
         for line in src:
-            norm=re.sub(r"\s+","",line)
-            for label in LABELS[key]:
-                if norm.startswith(label) and (norm[len(label):len(label)+1] in ("","-","−") or norm[len(label):len(label)+1].isdigit()):
-                    vals=NUM.findall(line)
-                    if len(vals)==n:hits.append([str(Decimal(v.replace(",","").replace("−","-"))) for v in vals])
-                    break
+            # Separate exact row label from numeric columns; permit explicit
+            # accounting numbering and a known profit/loss explanatory suffix.
+            m=NUM.search(line)
+            if not m:continue
+            label=re.sub(r"\s+","",line[:m.start()])
+            label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
+            if key=="net_profit":
+                label=re.sub(r"\((?:净亏损|亏损)以[“\"‘']?[-－][”\"’']?号填列\)$","",label)
+            if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
+            vals=NUM.findall(line[m.start():])
+            if len(vals)==n:hits.append([str(Decimal(v.replace(",","").replace("−","-"))) for v in vals])
         if len(hits)!=1:raise ValueError("ambiguous/missing row "+key)
         return hits[0]
     rev=row("income","revenue",2);profit=row("income","net_profit",2);cash=row("cash","operating_cash_flow",2);assets=row("balance","assets",2);debt=row("balance","liabilities",2)
