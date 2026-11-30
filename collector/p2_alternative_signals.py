@@ -9,14 +9,16 @@ from collector.p4_curated_session_exit import sessions_between
 from collector.p2_short_risk_proxy import observe
 START="2026-10-21"
 END="2026-11-25"
-KINDS=("VOLUME_BREAKOUT","TREND_PULLBACK")
+KINDS=("VOLUME_BREAKOUT","TREND_PULLBACK","LOW_REVERSAL")
 def classify(w):
     if len(w)!=60 or [r["date"] for r in w]!=sessions_between(w[0]["date"],w[-1]["date"]) or any(r["tradestatus"]!="1" or D(r["volume"])<=0 for r in w):return []
     c=[D(r["close"]) for r in w];v=[D(r["volume"]) for r in w]
     ma=sum(c[-20:])/20;ma60=sum(c)/60
     prior=sum(v[-21:-1])/20
-    if not c[-1]>ma>ma60:return []
     found=[]
+    prior_low=min(c[-21:-1]);prior_high=max(c[-21:-1])
+    if prior_low<=prior_high*D(".85") and c[-2]<=prior_low*D("1.03") and c[-1]>=c[-2]*D("1.02") and c[-1]<ma and v[-1]>=prior*D("1.5"):found.append(KINDS[2])
+    if not c[-1]>ma>ma60:return found
     if c[-1]>max(D(r["high"]) for r in w[-21:-1]) and v[-1]>=prior*D("1.5"):found.append(KINDS[0])
     prevma=sum(c[-21:-1])/20
     if prevma<=c[-2]<=prevma*D("1.03") and c[-1]>c[-2] and c[-1]<=ma*D("1.05") and v[-1]>=prior:found.append(KINDS[1])
