@@ -352,6 +352,23 @@ jobs:
         run: |
           python -m unittest tests.test_p2_financial_batch_extract -v
           python -m collector.p2_financial_batch_extract --discovery p2-financial-discovery/report.json --pilot p2-financial-pilot/report.json --out p2-financial-batch
+      - name: Reconcile pinned first expansion and execute remaining bounded batches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15347069311/zip > pinned-financial-expansion-1.zip
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from collector.p2_financial_evidence_ledger import extend
+          load=lambda x:json.loads(Path(x).read_bytes())
+          r=extend(load("p2-financial-evidence-ledger.json"),Path("pinned-financial-expansion-1.zip"),load("p2-financial-expansion-plan.json"))
+          Path("p2-financial-expanded-ledger.json").write_text(json.dumps(r,indent=2))
+          print("P2_FINANCIAL_EXPANDED_LEDGER:",json.dumps({k:v for k,v in r.items() if k!="records"}))
+          PY
+          for i in 2 3 4; do
+            python -m collector.p2_financial_expansion_execute --plan p2-financial-expansion-plan.json --aggregate p2-refresh-aggregate.json --ledger p2-financial-evidence-ledger.json --batch-index "$i" --out "p2-financial-expansion-$i"
+          done
       - name: Execute first bounded financial expansion batch
         run: |
           python -m unittest tests.test_p2_financial_expansion_execute -v
@@ -379,6 +396,10 @@ jobs:
             p2-financial-evidence-ledger.json
             p2-financial-expansion-plan.json
             p2-financial-expansion-1/
+            p2-financial-expanded-ledger.json
+            p2-financial-expansion-2/
+            p2-financial-expansion-3/
+            p2-financial-expansion-4/
             p2-financial-batch/
             p2-short-signal-replay.json
             p2-short-horizon-proxy.json
