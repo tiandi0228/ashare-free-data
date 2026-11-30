@@ -22,6 +22,8 @@ on:
       - 'collector/p2_financial_parser_diagnostics.py'
       - 'collector/p2_financial_offline_replay.py'
       - 'collector/p2_financial_evidence_ledger.py'
+      - 'collector/p2_financial_pilot_closeout.py'
+      - 'tests/test_p2_financial_pilot_closeout.py'
       - 'collector/p2_financial_expansion_plan.py'
       - 'collector/p2_financial_expansion_execute.py'
       - 'tests/test_p2_financial_expansion_execute.py'
@@ -92,6 +94,8 @@ on:
       - 'collector/p2_financial_parser_diagnostics.py'
       - 'collector/p2_financial_offline_replay.py'
       - 'collector/p2_financial_evidence_ledger.py'
+      - 'collector/p2_financial_pilot_closeout.py'
+      - 'tests/test_p2_financial_pilot_closeout.py'
       - 'collector/p2_financial_expansion_plan.py'
       - 'collector/p2_financial_expansion_execute.py'
       - 'tests/test_p2_financial_expansion_execute.py'
@@ -373,6 +377,13 @@ jobs:
         run: |
           python -m unittest tests.test_p2_financial_expansion_execute -v
           python -m collector.p2_financial_expansion_execute --plan p2-financial-expansion-plan.json --aggregate p2-refresh-aggregate.json --ledger p2-financial-evidence-ledger.json --out p2-financial-expansion-1
+      - name: Close out 100 issuer financial pilot with pinned evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m unittest tests.test_p2_financial_pilot_closeout -v
+          gh api repos/${{ github.repository }}/actions/artifacts/15349326496/zip > pinned-financial-expansion-all.zip
+          python -m collector.p2_financial_pilot_closeout --plan p2-financial-expansion-plan.json --ledger p2-financial-expanded-ledger.json --archive pinned-financial-expansion-all.zip --out p2-financial-pilot-closeout
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -397,6 +408,7 @@ jobs:
             p2-financial-expansion-plan.json
             p2-financial-expansion-1/
             p2-financial-expanded-ledger.json
+            p2-financial-pilot-closeout/
             p2-financial-expansion-2/
             p2-financial-expansion-3/
             p2-financial-expansion-4/
