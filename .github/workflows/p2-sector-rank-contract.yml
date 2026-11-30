@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'collector/p2_sector_rank_contract.py'
+      - 'collector/p2_industry_snapshot_probe.py'
+      - 'tests/test_p2_industry_snapshot_probe.py'
       - 'collector/p2_sector_return_input.py'
       - 'collector/p2_market_breadth.py'
       - 'tests/test_p2_market_breadth.py'
@@ -16,7 +18,7 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,6 +34,11 @@ jobs:
           python -m collector.p2_sector_rank_contract --input sector-input.json --out p2-sector-contract.json
       - name: Compute frozen universe market breadth diagnostic
         run: python -m collector.p2_market_breadth --input sector-input.json --out p2-market-breadth.json
+      - name: Observe two date-scoped industry snapshots
+        run: |
+          python -m unittest tests.test_p2_industry_snapshot_probe -v
+          python -m pip install baostock==0.8.9
+          timeout 180 python -m collector.p2_industry_snapshot_probe --input sector-input.json --root industry-originals --out p2-industry-probe.json
       - uses: actions/upload-artifact@v4
         with:
           name: p2-sector-contract
@@ -39,4 +46,6 @@ jobs:
             p2-sector-contract.json
             sector-input.json
             p2-market-breadth.json
+            p2-industry-probe.json
+            industry-originals/
           if-no-files-found: error
