@@ -19,6 +19,8 @@ on:
       - 'collector/p2_financial_index_probe.py'
       - 'collector/p2_financial_discovery.py'
       - 'collector/p2_financial_statement_extract.py'
+      - 'collector/p2_financial_batch_extract.py'
+      - 'tests/test_p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_statement_extract.py'
       - 'tests/test_p2_financial_discovery.py'
       - 'tests/test_p2_financial_index_probe.py'
@@ -79,6 +81,8 @@ on:
       - 'collector/p2_financial_index_probe.py'
       - 'collector/p2_financial_discovery.py'
       - 'collector/p2_financial_statement_extract.py'
+      - 'collector/p2_financial_batch_extract.py'
+      - 'tests/test_p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_statement_extract.py'
       - 'tests/test_p2_financial_discovery.py'
       - 'tests/test_p2_financial_index_probe.py'
@@ -305,6 +309,10 @@ jobs:
           Path("p2-financial-extract-check.json").write_text(json.dumps(result,indent=2))
           print("P2_FINANCIAL_EXTRACT_CHECK:",json.dumps(result))
           PY
+      - name: Download and extract bounded batch of discovered financial PDFs
+        run: |
+          python -m unittest tests.test_p2_financial_batch_extract -v
+          python -m collector.p2_financial_batch_extract --discovery p2-financial-discovery/report.json --pilot p2-financial-pilot/report.json --out p2-financial-batch
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -323,6 +331,7 @@ jobs:
             p2-financial-index/
             p2-financial-discovery/
             p2-financial-extract-check.json
+            p2-financial-batch/
             p2-short-signal-replay.json
             p2-short-horizon-proxy.json
             p2-short-risk-proxy.json
