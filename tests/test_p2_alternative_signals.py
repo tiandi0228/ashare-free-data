@@ -22,3 +22,17 @@ class AlternativeTests(unittest.TestCase):
         self.assertEqual(classify(w),[])
     def test_missing(self):
         self.assertEqual(classify(self.rows()[1:]),[])
+    def reversal_rows(self):
+        w=self.rows()
+        for r in w[-21:-2]:r.update(close="15",high="15.1")
+        w[-2].update(close="12",high="12.1")
+        w[-1].update(close="12.3",high="12.3",volume="150")
+        return w
+    def test_low_reversal(self):
+        self.assertIn("LOW_REVERSAL",classify(self.reversal_rows()))
+    def test_reversal_without_volume(self):
+        w=self.reversal_rows();w[-1]["volume"]="100"
+        self.assertNotIn("LOW_REVERSAL",classify(w))
+    def test_reversal_without_rebound(self):
+        w=self.reversal_rows();w[-1]["close"]="12.1"
+        self.assertNotIn("LOW_REVERSAL",classify(w))
