@@ -36,8 +36,11 @@ def classify(rows):
     state="SINGLE_REPORT_DISCOVERED" if len(reports)==1 and not revisions else "REVISION_OR_MULTIPLE_REPORTS_REVIEW" if reports or revisions else "NO_MATCH_NOT_PROOF_OF_ABSENCE"
     return dict(status=state,reports=reports,revisions=revisions)
 def run(agg,out):
+    return run_codes(select(agg),out)
+def run_codes(codes,out):
+    if len(codes)!=LIMIT or len(set(codes))!=LIMIT or any(not re.fullmatch(r"(?:sh\.(?:600|601|603|605)|sz\.(?:000|001|002|003))\d{3}",c) for c in codes):raise ValueError("invalid bounded issuer queue")
     out.mkdir(parents=True,exist_ok=True);records=[]
-    for code in select(agg):
+    for code in codes:
         pages=[]
         def fetch(params):
             req=Request(ENDPOINT,data=urlencode(params).encode(),headers={"User-Agent":"Mozilla/5.0","Referer":"https://www.cninfo.com.cn/","X-Requested-With":"XMLHttpRequest","Content-Type":"application/x-www-form-urlencoded"},method="POST")
