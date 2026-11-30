@@ -20,6 +20,7 @@ on:
       - 'collector/p2_financial_discovery.py'
       - 'collector/p2_financial_statement_extract.py'
       - 'collector/p2_financial_parser_diagnostics.py'
+      - 'collector/p2_financial_offline_replay.py'
       - 'collector/p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_statement_extract.py'
@@ -83,6 +84,7 @@ on:
       - 'collector/p2_financial_discovery.py'
       - 'collector/p2_financial_statement_extract.py'
       - 'collector/p2_financial_parser_diagnostics.py'
+      - 'collector/p2_financial_offline_replay.py'
       - 'collector/p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_statement_extract.py'
@@ -280,6 +282,11 @@ jobs:
         run: |
           gh api repos/${{ github.repository }}/actions/artifacts/15341832893/zip > pinned-financial.zip
           python -m collector.p2_financial_parser_diagnostics --archive pinned-financial.zip --out p2-financial-parser-diagnostics.json
+      - name: Replay pinned financial PDFs offline
+        run: |
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          python -m unittest tests.test_p2_financial_statement_extract -v
+          python -m collector.p2_financial_offline_replay --archive pinned-financial.zip --out p2-financial-offline-replay.json
       - name: Bounded official financial PDF pilot
         run: |
           python -m unittest tests.test_p2_financial_pdf_pilot -v
@@ -340,6 +347,7 @@ jobs:
             p2-financial-discovery/
             p2-financial-extract-check.json
             p2-financial-parser-diagnostics.json
+            p2-financial-offline-replay.json
             p2-financial-batch/
             p2-short-signal-replay.json
             p2-short-horizon-proxy.json
