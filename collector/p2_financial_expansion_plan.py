@@ -18,10 +18,11 @@ def build(agg,ledger):
     sz=iter(sorted(c for c in codes if c.startswith("sz.") and c not in covered))
     pending=[]
     while len(covered)+len(pending)<LIMIT:
+        before=len(pending)
         for it in (sh,sz):
             c=next(it,None)
             if c and len(covered)+len(pending)<LIMIT:pending.append(c)
-        if c is None and len(pending)==0:raise ValueError("insufficient issuers")
+        if len(pending)==before:raise ValueError("insufficient issuers")
     batches=[dict(index=i//BATCH+1,codes=pending[i:i+BATCH]) for i in range(0,len(pending),BATCH)]
     return dict(asof=ledger["asof"],target_issuers=LIMIT,existing_pdf_issuers=len(covered),existing_codes=sorted(covered),pending_issuers=len(pending),batches=batches,offline_parser_queue=sorted(r["code"] for r in ledger["records"] if r["status"]!="VALUES_RESEARCH_ONLY"),historical_PIT_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[])
 if __name__=="__main__":
