@@ -17,6 +17,8 @@ on:
       - 'collector/p2_fundamental_contract.py'
       - 'collector/p2_financial_pdf_pilot.py'
       - 'collector/p2_financial_index_probe.py'
+      - 'collector/p2_financial_discovery.py'
+      - 'tests/test_p2_financial_discovery.py'
       - 'tests/test_p2_financial_index_probe.py'
       - 'tests/test_p2_financial_pdf_pilot.py'
       - 'tests/test_p2_fundamental_contract.py'
@@ -73,6 +75,8 @@ on:
       - 'collector/p2_fundamental_contract.py'
       - 'collector/p2_financial_pdf_pilot.py'
       - 'collector/p2_financial_index_probe.py'
+      - 'collector/p2_financial_discovery.py'
+      - 'tests/test_p2_financial_discovery.py'
       - 'tests/test_p2_financial_index_probe.py'
       - 'tests/test_p2_financial_pdf_pilot.py'
       - 'tests/test_p2_fundamental_contract.py'
@@ -269,6 +273,10 @@ jobs:
         run: |
           python -m unittest tests.test_p2_financial_index_probe -v
           python -m collector.p2_financial_index_probe --out p2-financial-index
+      - name: Discover quarterly reports for bounded twenty issuer pilot
+        run: |
+          python -m unittest tests.test_p2_financial_discovery -v
+          python -m collector.p2_financial_discovery --aggregate p2-refresh-aggregate.json --out p2-financial-discovery
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -285,6 +293,7 @@ jobs:
             p2-fundamental-contract.json
             p2-financial-pilot/
             p2-financial-index/
+            p2-financial-discovery/
             p2-short-signal-replay.json
             p2-short-horizon-proxy.json
             p2-short-risk-proxy.json
