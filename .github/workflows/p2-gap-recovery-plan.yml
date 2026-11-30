@@ -18,6 +18,8 @@ on:
       - 'collector/p2_financial_pdf_pilot.py'
       - 'collector/p2_financial_index_probe.py'
       - 'collector/p2_financial_discovery.py'
+      - 'collector/p2_financial_statement_extract.py'
+      - 'tests/test_p2_financial_statement_extract.py'
       - 'tests/test_p2_financial_discovery.py'
       - 'tests/test_p2_financial_index_probe.py'
       - 'tests/test_p2_financial_pdf_pilot.py'
@@ -76,6 +78,8 @@ on:
       - 'collector/p2_financial_pdf_pilot.py'
       - 'collector/p2_financial_index_probe.py'
       - 'collector/p2_financial_discovery.py'
+      - 'collector/p2_financial_statement_extract.py'
+      - 'tests/test_p2_financial_statement_extract.py'
       - 'tests/test_p2_financial_discovery.py'
       - 'tests/test_p2_financial_index_probe.py'
       - 'tests/test_p2_financial_pdf_pilot.py'
@@ -277,6 +281,30 @@ jobs:
         run: |
           python -m unittest tests.test_p2_financial_discovery -v
           python -m collector.p2_financial_discovery --aggregate p2-refresh-aggregate.json --out p2-financial-discovery
+      - name: Compare generic financial extraction with pinned pilot values
+        run: |
+          python -m unittest tests.test_p2_financial_statement_extract -v
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from collector.p2_financial_statement_extract import extract
+          p=Path("p2-financial-pilot")
+          report=json.loads((p/"report.json").read_text())
+          rows=[]
+          for r in report["records"]:
+              code=r["code"]
+              try:
+                  values=extract((p/(code+".txt")).read_text(),code)
+                  status="MATCH" if values==r.get("values") else "VALUE_MISMATCH"
+              except (OSError,ValueError) as e:
+                  status="UNAVAILABLE"
+                  values=None
+                  reason=str(e)
+              rows.append(dict(code=code,status=status,values=values,reason=reason if status=="UNAVAILABLE" else None))
+          result=dict(records=rows,matched=sum(r["status"]=="MATCH" for r in rows),historical_PIT_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[])
+          Path("p2-financial-extract-check.json").write_text(json.dumps(result,indent=2))
+          print("P2_FINANCIAL_EXTRACT_CHECK:",json.dumps(result))
+          PY
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -294,6 +322,7 @@ jobs:
             p2-financial-pilot/
             p2-financial-index/
             p2-financial-discovery/
+            p2-financial-extract-check.json
             p2-short-signal-replay.json
             p2-short-horizon-proxy.json
             p2-short-risk-proxy.json
