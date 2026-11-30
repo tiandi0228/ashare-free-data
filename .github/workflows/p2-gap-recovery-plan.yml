@@ -19,6 +19,7 @@ on:
       - 'collector/p2_financial_index_probe.py'
       - 'collector/p2_financial_discovery.py'
       - 'collector/p2_financial_statement_extract.py'
+      - 'collector/p2_financial_parser_diagnostics.py'
       - 'collector/p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_statement_extract.py'
@@ -81,6 +82,7 @@ on:
       - 'collector/p2_financial_index_probe.py'
       - 'collector/p2_financial_discovery.py'
       - 'collector/p2_financial_statement_extract.py'
+      - 'collector/p2_financial_parser_diagnostics.py'
       - 'collector/p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_statement_extract.py'
@@ -272,6 +274,12 @@ jobs:
           python -m unittest tests.test_p2_fundamental_contract -v
           printf '[]\n' > p2-fundamental-input.json
           python -m collector.p2_fundamental_contract --input p2-fundamental-input.json --asof 2026-11-25 --out p2-fundamental-contract.json
+      - name: Diagnose pinned financial report layouts without provider calls
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15341832893/zip > pinned-financial.zip
+          python -m collector.p2_financial_parser_diagnostics --archive pinned-financial.zip --out p2-financial-parser-diagnostics.json
       - name: Bounded official financial PDF pilot
         run: |
           python -m unittest tests.test_p2_financial_pdf_pilot -v
@@ -331,6 +339,7 @@ jobs:
             p2-financial-index/
             p2-financial-discovery/
             p2-financial-extract-check.json
+            p2-financial-parser-diagnostics.json
             p2-financial-batch/
             p2-short-signal-replay.json
             p2-short-horizon-proxy.json
