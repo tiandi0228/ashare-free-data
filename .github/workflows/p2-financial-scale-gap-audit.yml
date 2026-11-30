@@ -25,13 +25,17 @@ jobs:
           python -m unittest tests.test_p2_financial_scale_gap_queue -v
           gh api repos/${{ github.repository }}/actions/artifacts/15358999889/zip > pinned-scale-1-2.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15364556088/zip > pinned-scale-3-6.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15365473425/zip > pinned-scale-7-10.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15367645214/zip > pinned-scale-11-14.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15373172950/zip > pinned-scale-15-20.zip
           python - <<'PY'
           import json
           from pathlib import Path
           from collector.p2_financial_scale_ledger import run
-          r=run(Path("pinned-scale-1-2.zip"),extra=[(Path("pinned-scale-3-6.zip"),"ce2e24169c30415725ce61a62f038e0b3f32091f4a6b85d8c90785e07b487dea",(3,4,5,6))])
-          assert r["completed_batches"]==list(range(1,7))
-          assert r["unique_pdf_issuers"]==193 and r["unique_value_issuers"]==104
+          r=run(Path("pinned-scale-1-2.zip"),extra=[(Path("pinned-scale-3-6.zip"),"ce2e24169c30415725ce61a62f038e0b3f32091f4a6b85d8c90785e07b487dea",(3,4,5,6)),(Path("pinned-scale-7-10.zip"),"a31a86529183d049d043a4a6d01766714205aabeed517173eb802e1321412f98",(7,8,9,10)),(Path("pinned-scale-11-14.zip"),"8ac82de810af69b3313cff7fd2c8b14367a75847d76e0c8e6663c3cd19f89a6a",(11,12,13,14)),(Path("pinned-scale-15-20.zip"),"8f22dce9c49a2e6ca12e44f65941ad49e796e1a527002821b32de914bdeeaf34",(15,16,17,18,19,20))])
+          assert r["completed_batches"]==list(range(1,21))
+          assert r["unique_pdf_issuers"]==421 and r["unique_value_issuers"]==255
+          assert r["attempted_issuers"]==500 and not r["unattempted"] and r["conflict_issuers"]==0
           Path("p2-financial-scale-ledger.json").write_text(json.dumps(r,indent=2))
           PY
           python -m collector.p2_financial_scale_gap_queue --ledger p2-financial-scale-ledger.json --out p2-financial-scale-gap-queue.json
