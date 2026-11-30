@@ -1,7 +1,7 @@
 """Conservative extraction of consolidated cumulative statement rows; not PIT proof."""
 import re,unicodedata
 from decimal import Decimal
-NUM=re.compile(r"(?<![\w.,])[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}(?![\d.,])")
+NUM=re.compile(r"(?<![\w.,])[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?(?![\d.,])")
 LABELS={"revenue":("营业收入","其中:营业收入","其中：营业收入"),"net_profit":("五、净利润","四、净利润","三、净利润","净利润"),"operating_cash_flow":("经营活动产生的现金流量净额",),"assets":("资产总计",),"liabilities":("负债合计",)}
 HEADINGS={"balance":"合并资产负债表","income":"合并利润表","cash":"合并现金流量表"}
 def extract(text,code):
@@ -11,11 +11,11 @@ def extract(text,code):
     lines=text.splitlines();sections={};active=None
     for line in lines:
         s=re.sub(r"\s+","",line)
-        heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"+v,s)),None)
+        heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"+(v if k=="balance" else v.replace("合并","合并(?:年初到报告期末)?")),s)),None)
         if heading:
             if heading in sections:raise ValueError("duplicate consolidated section")
             active=heading;sections[active]=[];continue
-        if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?母公司(?:资产负债表|利润表|现金流量表)",s):active=None
+        if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?母公司(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)",s):active=None
         if active:sections[active].append(line)
     if set(sections)!=set(HEADINGS):raise ValueError("missing consolidated section")
     def row(section,key,n):
@@ -29,21 +29,25 @@ def extract(text,code):
         for line in src:
             # Separate exact row label from numeric columns; permit explicit
             # accounting numbering and a known profit/loss explanatory suffix.
+            # Strip only a known accounting item number, not a data column.
+            line=re.sub(r"^\s*\d+[、.]\s*(?=[\u4e00-\u9fff])","",line)
             m=NUM.search(line)
             if not m:
                 label=re.sub(r"\s+","",line)
                 label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
+                if key=="net_profit" and re.fullmatch(r"净利润\((?:净亏损|亏损)以[“\"‘\x27]?[-−][”\"’\x27]?号填",label):
+                    pending=label;continue
                 pending=label if label in ("营业收入","其中:营业收入","净利润","经营活动产生的现金流量净额","资产总计","负债合计") else None
                 continue
             label=re.sub(r"\s+","",line[:m.start()])
-            if not label and pending is not None:label=pending
+            if pending is not None and (not label or (key=="net_profit" and label=="列)" and pending.endswith("号填"))):label=pending+label
             pending=None
             label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
             if key=="net_profit":
                 label=re.sub(r"\((?:净亏损|亏损)以[“\"‘']?[-－−][”\"’']?号填列\)$","",label)
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])
-            if len(vals)==n:hits.append([str(Decimal(v.replace(",","").replace("−","-"))) for v in vals])
+            if len(vals)==n:hits.append([format(Decimal(v.replace(",","").replace("−","-")),".2f") for v in vals])
         if len(hits)!=1:raise ValueError("ambiguous/missing row "+key)
         return hits[0]
     rev=row("income","revenue",2);profit=row("income","net_profit",2);cash=row("cash","operating_cash_flow",2);assets=row("balance","assets",2);debt=row("balance","liabilities",2)
