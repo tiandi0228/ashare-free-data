@@ -7,9 +7,9 @@ from collector.p2_refresh_batch_replay import checked_bytes
 from collector.p2_independent_bars import audit_csv
 from collector.p4_curated_session_exit import sessions_between
 END="2026-11-25"
-def score(rows):
+def score(rows,asof=END):
     w=rows[-60:]
-    if len(w)!=60 or w[-1]["date"]!=END or [r["date"] for r in w]!=sessions_between(w[0]["date"],END) or any(r["tradestatus"]!="1" or D(r["volume"])<=0 for r in w):return None
+    if len(w)!=60 or w[-1]["date"]!=asof or [r["date"] for r in w]!=sessions_between(w[0]["date"],asof) or any(r["tradestatus"]!="1" or D(r["volume"])<=0 for r in w):return None
     c=[D(r["close"]) for r in w];v=[D(r["volume"]) for r in w]
     ma20=sum(c[-20:])/20;ma60=sum(c)/60
     ratio=v[-1]*20/sum(v[-21:-1])
