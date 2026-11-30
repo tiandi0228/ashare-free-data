@@ -1,0 +1,44 @@
+name: P2 financial scale gap audit (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_scale_gap_queue.py'
+      - 'collector/p2_financial_scale_ledger.py'
+      - 'tests/test_p2_financial_scale_gap_queue.py'
+      - '.github/workflows/p2-financial-scale-gap-audit.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Audit pinned scale artifacts and exact gap queues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m unittest tests.test_p2_financial_scale_gap_queue -v
+          gh api repos/${{ github.repository }}/actions/artifacts/15358999889/zip > pinned-scale-1-2.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15364556088/zip > pinned-scale-3-6.zip
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from collector.p2_financial_scale_ledger import run
+          r=run(Path("pinned-scale-1-2.zip"),extra=[(Path("pinned-scale-3-6.zip"),"ce2e24169c30415725ce61a62f038e0b3f32091f4a6b85d8c90785e07b487dea",(3,4,5,6))])
+          assert r["completed_batches"]==list(range(1,7))
+          assert r["unique_pdf_issuers"]==193 and r["unique_value_issuers"]==104
+          Path("p2-financial-scale-ledger.json").write_text(json.dumps(r,indent=2))
+          PY
+          python -m collector.p2_financial_scale_gap_queue --ledger p2-financial-scale-ledger.json --out p2-financial-scale-gap-queue.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-scale-gap-audit
+          path: |
+            p2-financial-scale-ledger.json
+            p2-financial-scale-gap-queue.json
+          if-no-files-found: error
