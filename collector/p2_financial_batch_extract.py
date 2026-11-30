@@ -24,7 +24,7 @@ def verify_pdf(raw):
     return hashlib.sha256(raw).hexdigest()
 def run(discovery,out,pilot,fetch=download):
     safe(discovery);safe(pilot)
-    if discovery["asof"]!="2026-11-25" or pilot["asof"]!=discovery["asof"] or discovery["requested"]!=20 or len(discovery["records"])!=20:raise ValueError("wrong scope")
+    if discovery["asof"]!="2026-11-25" or pilot["asof"]!=discovery["asof"] or not 1<=discovery["requested"]<=20 or len(discovery["records"])!=discovery["requested"]:raise ValueError("wrong scope")
     out.mkdir(parents=True,exist_ok=True);records=[];seen=set();ids=set()
     known={r["code"]:r for r in pilot["records"]}
     for row in discovery["records"]:
