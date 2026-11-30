@@ -20,13 +20,22 @@ def inspect(raw,day,universe):
         if not r["industry"].strip() or not r["industryClassification"].strip():counts["missing_classification"]+=1;continue
         covered.setdefault(r["industryClassification"],{})[code]=dict(industry=r["industry"],update_date=str(update))
     return dict(rows=len(rows),coverage_by_standard={k:len(v) for k,v in sorted(covered.items())},issues=dict(counts),observations=covered)
+def unavailable(inp,reason,attempts):
+    return dict(asof=inp["asof"],snapshots=[dict(requested_date=d,status="UNAVAILABLE",publication_verified=False,failure=reason) for d in DATES],comparison={},login_attempts=attempts,membership_certified=0,historical_PIT_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[])
+
 def run(inp,root,client):
     if inp["trade_gate"]!="BLOCKED" or inp["historical_PIT_verified"] is not False or inp["orders"]!=[] or inp["executable_candidates"]!=[] or inp["asof"]!=DATES[-1]:raise ValueError("unsafe input")
     universe=set(inp["universe"])
     if len(universe)!=3194 or len(inp["universe"])!=3194:raise ValueError("wrong universe")
     root.mkdir(parents=True,exist_ok=False);reports=[]
-    login=client.login()
-    if login.error_code!="0":raise ValueError("login failed")
+    attempts=[]
+    try:
+        login=client.login()
+        attempts.append(dict(error_code=str(login.error_code),error_msg=str(getattr(login,"error_msg",""))[:200]))
+    except (OSError,RuntimeError) as e:
+        attempts.append(dict(error_type=type(e).__name__,error_msg=str(e)[:200]))
+        return unavailable(inp,"provider login exception",attempts)
+    if login.error_code!="0":return unavailable(inp,"provider login failed",attempts)
     try:
         for day in DATES:
             r=dict(requested_date=day,observed_at_utc=datetime.now(timezone.utc).isoformat(),publication_verified=False,status="UNAVAILABLE")
@@ -50,7 +59,7 @@ def run(inp,root,client):
         a,b=[r["observations"] for r in reports]
         for s in sorted(set(a)&set(b)):
             keys=set(a[s])&set(b[s]);common[s]=dict(overlap=len(keys),changed=sum(a[s][k]["industry"]!=b[s][k]["industry"] for k in keys))
-    return dict(asof=inp["asof"],snapshots=reports,comparison=common,membership_certified=0,historical_PIT_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[])
+    return dict(asof=inp["asof"],snapshots=reports,comparison=common,login_attempts=attempts,membership_certified=0,historical_PIT_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[])
 if __name__=="__main__":
     import baostock
     p=argparse.ArgumentParser()
