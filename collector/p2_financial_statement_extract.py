@@ -1,0 +1,35 @@
+"""Conservative extraction of consolidated cumulative statement rows; not PIT proof."""
+import re
+from decimal import Decimal
+NUM=re.compile(r"(?<![\w.,])[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}(?![\d.,])")
+LABELS={"revenue":("营业收入","其中：营业收入"),"net_profit":("五、净利润","四、净利润"),"operating_cash_flow":("经营活动产生的现金流量净额",),"assets":("资产总计",),"liabilities":("负债合计",)}
+HEADINGS={"balance":"合并资产负债表","income":"合并利润表","cash":"合并现金流量表"}
+def extract(text,code):
+    compact=re.sub(r"\s+","",text)
+    if code[-6:] not in compact or "2026年第三季度报告" not in compact:raise ValueError("wrong report identity")
+    lines=text.splitlines();sections={};active=None
+    for line in lines:
+        s=re.sub(r"\s+","",line)
+        heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[一二三四五六七八九十\d]+[、.．]?)?"+v,s)),None)
+        if heading:
+            if heading in sections:raise ValueError("duplicate consolidated section")
+            active=heading;sections[active]=[];continue
+        if re.fullmatch(r"(?:[一二三四五六七八九十\d]+[、.．]?)?母公司(?:资产负债表|利润表|现金流量表)",s):active=None
+        if active:sections[active].append(line)
+    if set(sections)!=set(HEADINGS):raise ValueError("missing consolidated section")
+    def row(section,key,n):
+        src=sections[section]
+        # Only explicit yuan units, not inferred from magnitudes.
+        if not any(re.search(r"单位[:：](?:人民币)?元(?:币种[:：]人民币)?$",re.sub(r"\s+","",x)) for x in src[:15]):raise ValueError("unverified statement unit")
+        hits=[]
+        for line in src:
+            norm=re.sub(r"\s+","",line)
+            for label in LABELS[key]:
+                if norm.startswith(label) and (norm[len(label):len(label)+1] in ("","-","−") or norm[len(label):len(label)+1].isdigit()):
+                    vals=NUM.findall(line)
+                    if len(vals)==n:hits.append([str(Decimal(v.replace(",","").replace("−","-"))) for v in vals])
+                    break
+        if len(hits)!=1:raise ValueError("ambiguous/missing row "+key)
+        return hits[0]
+    rev=row("income","revenue",2);profit=row("income","net_profit",2);cash=row("cash","operating_cash_flow",2);assets=row("balance","assets",2);debt=row("balance","liabilities",2)
+    return dict(revenue=rev[0],prior_revenue=rev[1],net_profit=profit[0],prior_net_profit=profit[1],operating_cash_flow=cash[0],assets=assets[0],liabilities=debt[0])
