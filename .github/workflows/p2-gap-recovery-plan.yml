@@ -21,6 +21,8 @@ on:
       - 'collector/p2_financial_statement_extract.py'
       - 'collector/p2_financial_parser_diagnostics.py'
       - 'collector/p2_financial_offline_replay.py'
+      - 'collector/p2_financial_evidence_ledger.py'
+      - 'tests/test_p2_financial_evidence_ledger.py'
       - 'collector/p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_statement_extract.py'
@@ -85,6 +87,8 @@ on:
       - 'collector/p2_financial_statement_extract.py'
       - 'collector/p2_financial_parser_diagnostics.py'
       - 'collector/p2_financial_offline_replay.py'
+      - 'collector/p2_financial_evidence_ledger.py'
+      - 'tests/test_p2_financial_evidence_ledger.py'
       - 'collector/p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_batch_extract.py'
       - 'tests/test_p2_financial_statement_extract.py'
@@ -287,6 +291,14 @@ jobs:
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
           python -m unittest tests.test_p2_financial_statement_extract -v
           python -m collector.p2_financial_offline_replay --archive pinned-financial.zip --out p2-financial-offline-replay.json
+      - name: Accumulate pinned financial evidence without provider calls
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m unittest tests.test_p2_financial_evidence_ledger -v
+          gh api repos/${{ github.repository }}/actions/artifacts/15343047359/zip > pinned-financial-2.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15344105484/zip > pinned-financial-3.zip
+          python -m collector.p2_financial_evidence_ledger --archives pinned-financial.zip pinned-financial-2.zip pinned-financial-3.zip --out p2-financial-evidence-ledger.json
       - name: Bounded official financial PDF pilot
         run: |
           python -m unittest tests.test_p2_financial_pdf_pilot -v
@@ -348,6 +360,7 @@ jobs:
             p2-financial-extract-check.json
             p2-financial-parser-diagnostics.json
             p2-financial-offline-replay.json
+            p2-financial-evidence-ledger.json
             p2-financial-batch/
             p2-short-signal-replay.json
             p2-short-horizon-proxy.json
