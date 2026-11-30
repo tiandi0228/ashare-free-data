@@ -26,3 +26,10 @@ class SectorTests(unittest.TestCase):
         r=rank(self.day,self.codes,[],[])
         self.assertEqual(r["status"],"BLOCKED_INCOMPLETE_RESEARCH_INPUT")
         self.assertEqual(r["executable_candidates"],[])
+    def test_duplicate_unverified_return(self):
+        for verified in (False, True):
+            with self.subTest(verified=verified):
+                first=dict(self.r[0],window_verified=False)
+                second=dict(self.r[0],window_verified=verified)
+                with self.assertRaises(ValueError):
+                    rank(self.day,self.codes,self.m,[first,second]+self.r[1:])
