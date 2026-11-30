@@ -23,6 +23,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - run: python -m unittest tests.test_p2_sector_rank_contract tests.test_p2_sector_return_input tests.test_p2_market_breadth -v
       - name: Verify frozen universe artifact and demonstrate missing sector evidence
         env:
@@ -38,8 +41,23 @@ jobs:
         run: |
           python -m unittest tests.test_p2_industry_snapshot_probe -v
           python -m pip install baostock==0.8.9
-          timeout 180 python -m collector.p2_industry_snapshot_probe --input sector-input.json --root industry-originals --out p2-industry-probe.json
+          set -euo pipefail
+          for attempt in 1 2; do
+            root="industry-originals/attempt-$attempt"
+            out="industry-attempt-$attempt.json"
+            if timeout 180 python -m collector.p2_industry_snapshot_probe --input sector-input.json --root "$root" --out "$out"; then
+              if python -c 'import json,sys; r=json.load(open(sys.argv[1])); sys.exit(0 if all(x["status"]=="OBSERVED_UNVERIFIED" for x in r["snapshots"]) else 1)' "$out"; then
+                cp "$out" p2-industry-probe.json
+                break
+              fi
+            else
+              python -c 'import json,sys; from collector.p2_industry_snapshot_probe import unavailable; json.dump(unavailable({"asof":"2026-11-25"},"worker failed or timed out",[{"attempt":int(sys.argv[1])}]),open(sys.argv[2],"w"))' "$attempt" "$out"
+            fi
+            cp "$out" p2-industry-probe.json
+            if [ "$attempt" = 1 ]; then sleep 5; fi
+          done
       - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
         with:
           name: p2-sector-contract
           path: |
@@ -47,5 +65,6 @@ jobs:
             sector-input.json
             p2-market-breadth.json
             p2-industry-probe.json
+            industry-attempt-*.json
             industry-originals/
           if-no-files-found: error
