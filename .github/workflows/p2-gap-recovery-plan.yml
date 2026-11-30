@@ -25,6 +25,7 @@ on:
       - 'collector/p2_financial_pilot_closeout.py'
       - 'collector/p2_financial_gap_retry.py'
       - 'collector/p2_financial_pending_layouts.py'
+      - 'collector/p2_financial_full_replay.py'
       - 'tests/test_p2_financial_pilot_closeout.py'
       - 'collector/p2_financial_expansion_plan.py'
       - 'collector/p2_financial_expansion_execute.py'
@@ -99,6 +100,7 @@ on:
       - 'collector/p2_financial_pilot_closeout.py'
       - 'collector/p2_financial_gap_retry.py'
       - 'collector/p2_financial_pending_layouts.py'
+      - 'collector/p2_financial_full_replay.py'
       - 'tests/test_p2_financial_pilot_closeout.py'
       - 'collector/p2_financial_expansion_plan.py'
       - 'collector/p2_financial_expansion_execute.py'
@@ -394,6 +396,14 @@ jobs:
       - name: Retry only missing financial originals
         run: |
           python -m collector.p2_financial_gap_retry --plan p2-financial-expansion-plan.json --ledger p2-financial-pilot-closeout/ledger.json --gaps p2-financial-pilot-closeout/gaps.json --out p2-financial-gap-retry
+      - name: Reconcile all pinned financial originals and replay full pilot offline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15354761604/zip > pinned-financial-retry-1.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15354722066/zip > pinned-financial-retry-2.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15355681987/zip > pinned-financial-compat.zip
+          python -m collector.p2_financial_full_replay --plan p2-financial-expansion-plan.json --ledger p2-financial-pilot-closeout/ledger.json --archives pinned-financial.zip pinned-financial-2.zip pinned-financial-3.zip pinned-financial-expansion-1.zip pinned-financial-expansion-all.zip pinned-financial-retry-1.zip pinned-financial-retry-2.zip pinned-financial-compat.zip --out p2-financial-full-replay
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -421,6 +431,7 @@ jobs:
             p2-financial-pilot-closeout/
             p2-financial-gap-retry/
             p2-financial-pending-layouts.json
+            p2-financial-full-replay/
             p2-financial-expansion-2/
             p2-financial-expansion-3/
             p2-financial-expansion-4/
