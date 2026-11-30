@@ -4,9 +4,8 @@ from pathlib import Path
 from collector.p2_gap_disposition import safe
 PINS=("0494e05e4001c3186df7f16ade9760529b7188c1c172b1cf4b7fd9c486790f1d","0cdea330e0138294b89c3d7e65e6036cb11100e3f2eaab2b979272a10d1c5da6","ea2cf93fb853d4d2dd72345cfb8f3a1fcfbf76a94a8fa6e77505671de1cb89ae")
 FIELDS={"revenue","prior_revenue","net_profit","prior_net_profit","operating_cash_flow","assets","liabilities"}
-def extend(ledger,archive,plan):
+def extend(ledger,archive,plan,*,pin="a6b0d586d27e9532a7cb239c7bd88375cdefc9c8aed5ff2abae97042b464adbf",batch_index=1):
     safe(ledger);safe(plan)
-    pin="a6b0d586d27e9532a7cb239c7bd88375cdefc9c8aed5ff2abae97042b464adbf"
     if hashlib.sha256(archive.read_bytes()).hexdigest()!=pin:raise ValueError("expansion archive digest mismatch")
     rows=[]
     for r in ledger["records"]:
@@ -16,11 +15,13 @@ def extend(ledger,archive,plan):
                     rows.append(dict(code=r["code"],announcement_id=v["announcement_id"],source_sha256=v["source_sha256"],source=src,values=vals))
     with zipfile.ZipFile(archive) as z:
         if len(z.namelist())!=len(set(z.namelist())):raise ValueError("duplicate archive names")
-        folder="p2-financial-expansion-1/batch"
+        folder=f"p2-financial-expansion-{batch_index}/batch"
         report=json.loads(z.read(folder+"/report.json"));safe(report)
-        receipt=json.loads(z.read("p2-financial-expansion-1/report.json"));safe(receipt)
-        codes=plan["batches"][0]["codes"]
-        if report["asof"]!=ledger["asof"] or receipt["asof"]!=ledger["asof"] or receipt["batch_index"]!=1 or receipt["codes"]!=codes or [r["code"] for r in report["records"]]!=codes or set(codes)&set(plan["existing_codes"]):raise ValueError("wrong expansion scope")
+        receipt=json.loads(z.read(f"p2-financial-expansion-{batch_index}/report.json"));safe(receipt)
+        matches=[b for b in plan["batches"] if b["index"]==batch_index]
+        if len(matches)!=1:raise ValueError("wrong batch index")
+        codes=matches[0]["codes"]
+        if report["asof"]!=ledger["asof"] or receipt["asof"]!=ledger["asof"] or receipt["batch_index"]!=batch_index or receipt["codes"]!=codes or [r["code"] for r in report["records"]]!=codes or set(codes)&set(plan["existing_codes"]):raise ValueError("wrong expansion scope")
         n=0
         for r in report["records"]:
             if "source_sha256" not in r:continue
@@ -34,7 +35,7 @@ def extend(ledger,archive,plan):
             rows.append(dict(code=c,announcement_id=ident,source_sha256=r["source_sha256"],source=pin+":"+name,values=vals));n+=1
         if n!=report["pdf_captured"] or n!=receipt["pdf_captured"]:raise ValueError("capture count mismatch")
     records=merge(rows)
-    return dict(asof=ledger["asof"],archive_count=ledger["archive_count"]+1,unique_pdf_issuers=len(records),unique_value_issuers=sum(r["status"]=="VALUES_RESEARCH_ONLY" for r in records),conflict_issuers=sum(r["status"].endswith("REVIEW") for r in records),records=records,officially_certified=0,historical_PIT_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[])
+    return dict(asof=ledger["asof"],archive_count=len({s.split(":")[0] for r in records for v in r["versions"] for s in v["sources"]}),unique_pdf_issuers=len(records),unique_value_issuers=sum(r["status"]=="VALUES_RESEARCH_ONLY" for r in records),conflict_issuers=sum(r["status"].endswith("REVIEW") for r in records),records=records,officially_certified=0,historical_PIT_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[])
 def merge(rows):
     by={}
     for r in rows:
