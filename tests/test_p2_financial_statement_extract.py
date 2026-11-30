@@ -34,3 +34,8 @@ class ExtractTests(unittest.TestCase):
     def test_mixed_unit(self):
         t=self.fixture().replace("单位：元","单位：元  单位：万元")
         with self.assertRaises(ValueError):extract(t,"sh.600066")
+    def test_prefixed_revenue_and_annotated_profit(self):
+        t=self.fixture().replace("营业收入 30.00","其中：营业收入 30.00").replace("五、净利润 5.00","四、净利润（净亏损以“－”号填列） 5.00")
+        self.assertEqual(extract(t,"sh.600066")["net_profit"],"5.00")
+    def test_revenue_total_not_substitute(self):
+        with self.assertRaises(ValueError):extract(self.fixture().replace("营业收入 30.00","营业总收入 30.00"),"sh.600066")
