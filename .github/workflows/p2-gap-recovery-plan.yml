@@ -23,6 +23,8 @@ on:
       - 'collector/p2_financial_offline_replay.py'
       - 'collector/p2_financial_evidence_ledger.py'
       - 'collector/p2_financial_expansion_plan.py'
+      - 'collector/p2_financial_expansion_execute.py'
+      - 'tests/test_p2_financial_expansion_execute.py'
       - 'tests/test_p2_financial_expansion_plan.py'
       - 'tests/test_p2_financial_evidence_ledger.py'
       - 'collector/p2_financial_batch_extract.py'
@@ -91,6 +93,8 @@ on:
       - 'collector/p2_financial_offline_replay.py'
       - 'collector/p2_financial_evidence_ledger.py'
       - 'collector/p2_financial_expansion_plan.py'
+      - 'collector/p2_financial_expansion_execute.py'
+      - 'tests/test_p2_financial_expansion_execute.py'
       - 'tests/test_p2_financial_expansion_plan.py'
       - 'tests/test_p2_financial_evidence_ledger.py'
       - 'collector/p2_financial_batch_extract.py'
@@ -348,6 +352,10 @@ jobs:
         run: |
           python -m unittest tests.test_p2_financial_batch_extract -v
           python -m collector.p2_financial_batch_extract --discovery p2-financial-discovery/report.json --pilot p2-financial-pilot/report.json --out p2-financial-batch
+      - name: Execute first bounded financial expansion batch
+        run: |
+          python -m unittest tests.test_p2_financial_expansion_execute -v
+          python -m collector.p2_financial_expansion_execute --plan p2-financial-expansion-plan.json --aggregate p2-refresh-aggregate.json --ledger p2-financial-evidence-ledger.json --out p2-financial-expansion-1
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -370,6 +378,7 @@ jobs:
             p2-financial-offline-replay.json
             p2-financial-evidence-ledger.json
             p2-financial-expansion-plan.json
+            p2-financial-expansion-1/
             p2-financial-batch/
             p2-short-signal-replay.json
             p2-short-horizon-proxy.json
