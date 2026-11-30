@@ -24,6 +24,8 @@ on:
       - 'collector/p2_short_trend_strata.py'
       - 'collector/p2_medium_proxy.py'
       - 'collector/p2_medium_risk_path.py'
+      - 'collector/p2_medium_budget_proxy.py'
+      - 'tests/test_p2_medium_budget_proxy.py'
       - 'tests/test_p2_medium_risk_path.py'
       - 'tests/test_p2_medium_proxy.py'
       - 'tests/test_p2_short_trend_strata.py'
@@ -72,6 +74,8 @@ on:
       - 'collector/p2_short_trend_strata.py'
       - 'collector/p2_medium_proxy.py'
       - 'collector/p2_medium_risk_path.py'
+      - 'collector/p2_medium_budget_proxy.py'
+      - 'tests/test_p2_medium_budget_proxy.py'
       - 'tests/test_p2_medium_risk_path.py'
       - 'tests/test_p2_medium_proxy.py'
       - 'tests/test_p2_short_trend_strata.py'
@@ -235,6 +239,10 @@ jobs:
         run: |
           python -m unittest tests.test_p2_medium_risk_path -v
           python -m collector.p2_medium_risk_path --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --aggregate p2-refresh-aggregate.json --baseline p2-medium-proxy.json --out p2-medium-risk-path.json
+      - name: Compare risk-sized medium horizon exit proxies
+        run: |
+          python -m unittest tests.test_p2_medium_budget_proxy -v
+          python -m collector.p2_medium_budget_proxy --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --aggregate p2-refresh-aggregate.json --baseline p2-medium-proxy.json --out p2-medium-budget-proxy.json
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -259,6 +267,7 @@ jobs:
             p2-short-trend-strata.json
             p2-medium-proxy.json
             p2-medium-risk-path.json
+            p2-medium-budget-proxy.json
             p2-gap-extension/
             p2-residual-risk/
           if-no-files-found: error
