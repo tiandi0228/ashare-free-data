@@ -39,3 +39,9 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(extract(t,"sh.600066")["net_profit"],"5.00")
     def test_revenue_total_not_substitute(self):
         with self.assertRaises(ValueError):extract(self.fixture().replace("营业收入 30.00","营业总收入 30.00"),"sh.600066")
+    def test_split_label(self):
+        t=self.fixture().replace("营业收入 30.00 20.00","营业收入\n  30.00 20.00")
+        self.assertEqual(extract(t,"sh.600066")["revenue"],"30.00")
+    def test_split_label_not_across_unrelated_line(self):
+        t=self.fixture().replace("营业收入 30.00 20.00","营业收入\n其他说明\n  30.00 20.00")
+        with self.assertRaises(ValueError):extract(t,"sh.600066")
