@@ -10,6 +10,8 @@ on:
       - 'tests/test_p2_alternative_signals.py'
       - 'tests/test_p2_holdout_protocol.py'
       - 'collector/p2_gap_disposition.py'
+      - 'collector/p2_effective_universe.py'
+      - 'tests/test_p2_effective_universe.py'
       - 'tests/test_p2_gap_disposition.py'
       - 'collector/p2_short_signal_replay.py'
       - 'collector/p2_short_horizon_proxy.py'
@@ -50,6 +52,8 @@ on:
       - 'tests/test_p2_alternative_signals.py'
       - 'tests/test_p2_holdout_protocol.py'
       - 'collector/p2_gap_disposition.py'
+      - 'collector/p2_effective_universe.py'
+      - 'tests/test_p2_effective_universe.py'
       - 'tests/test_p2_gap_disposition.py'
       - 'collector/p2_short_signal_replay.py'
       - 'collector/p2_short_horizon_proxy.py'
@@ -179,6 +183,10 @@ jobs:
           python -m unittest tests.test_p2_gap_disposition -v
           gh api repos/${{ github.repository }}/actions/artifacts/15242369330/zip > p3-pinned.zip
           python -m collector.p2_gap_disposition --aggregate p2-refresh-aggregate.json --archive p3-pinned.zip --out p2-gap-disposition.json
+      - name: Reconcile effective research universe
+        run: |
+          python -m unittest tests.test_p2_effective_universe -v
+          python -m collector.p2_effective_universe --aggregate p2-refresh-aggregate.json --disposition p2-gap-disposition.json --out p2-effective-universe.json
       - name: Replay short-horizon research signal on frozen originals
         run: python -m collector.p2_short_signal_replay --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --report p2-refresh-aggregate.json --out p2-short-signal-replay.json
       - name: Observe 3 4 5 session vendor proxies (not fills)
@@ -214,6 +222,7 @@ jobs:
             p2-batch-*/
             p2-refresh-aggregate.json
             p2-gap-disposition.json
+            p2-effective-universe.json
             p2-short-signal-replay.json
             p2-short-horizon-proxy.json
             p2-short-risk-proxy.json
