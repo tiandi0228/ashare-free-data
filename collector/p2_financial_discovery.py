@@ -21,7 +21,8 @@ def classify(rows):
     seen=set();reports=[];revisions=[]
     for r in rows:
         title=re.sub(r"<[^>]*>","",r["announcement_title_unverified"])
-        if "2026" not in title or "第三季度报告" not in title:continue
+        title=re.sub(r"\s+","",title)
+        if "2026" not in title or not any(x in title for x in ("第三季度报告","三季度报告")):continue
         ident=r["announcement_id"]
         if ident in seen:raise ValueError("duplicate announcement")
         seen.add(ident)
