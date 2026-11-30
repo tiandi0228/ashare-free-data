@@ -38,7 +38,7 @@ def classify(rows):
 def run(agg,out):
     return run_codes(select(agg),out)
 def run_codes(codes,out):
-    if len(codes)!=LIMIT or len(set(codes))!=LIMIT or any(not re.fullmatch(r"(?:sh\.(?:600|601|603|605)|sz\.(?:000|001|002|003))\d{3}",c) for c in codes):raise ValueError("invalid bounded issuer queue")
+    if not 1<=len(codes)<=LIMIT or len(set(codes))!=len(codes) or any(not re.fullmatch(r"(?:sh\.(?:600|601|603|605)|sz\.(?:000|001|002|003))\d{3}",c) for c in codes):raise ValueError("invalid bounded issuer queue")
     out.mkdir(parents=True,exist_ok=True);records=[]
     for code in codes:
         pages=[]
