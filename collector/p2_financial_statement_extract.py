@@ -1,26 +1,29 @@
 """Conservative extraction of consolidated cumulative statement rows; not PIT proof."""
-import re
+import re,unicodedata
 from decimal import Decimal
 NUM=re.compile(r"(?<![\w.,])[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}(?![\d.,])")
 LABELS={"revenue":("营业收入","其中：营业收入"),"net_profit":("五、净利润","四、净利润"),"operating_cash_flow":("经营活动产生的现金流量净额",),"assets":("资产总计",),"liabilities":("负债合计",)}
 HEADINGS={"balance":"合并资产负债表","income":"合并利润表","cash":"合并现金流量表"}
 def extract(text,code):
+    text=unicodedata.normalize("NFKC",text)
     compact=re.sub(r"\s+","",text)
-    if code[-6:] not in compact or "2026年第三季度报告" not in compact:raise ValueError("wrong report identity")
+    if code[-6:] not in compact or not any(x in compact for x in ("2026年第三季度报告","2026年三季度报告")):raise ValueError("wrong report identity")
     lines=text.splitlines();sections={};active=None
     for line in lines:
         s=re.sub(r"\s+","",line)
-        heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[一二三四五六七八九十\d]+[、.．]?)?"+v,s)),None)
+        heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"+v,s)),None)
         if heading:
             if heading in sections:raise ValueError("duplicate consolidated section")
             active=heading;sections[active]=[];continue
-        if re.fullmatch(r"(?:[一二三四五六七八九十\d]+[、.．]?)?母公司(?:资产负债表|利润表|现金流量表)",s):active=None
+        if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?母公司(?:资产负债表|利润表|现金流量表)",s):active=None
         if active:sections[active].append(line)
     if set(sections)!=set(HEADINGS):raise ValueError("missing consolidated section")
     def row(section,key,n):
         src=sections[section]
         # Only explicit yuan units, not inferred from magnitudes.
-        if not any(re.search(r"单位[:：](?:人民币)?元(?:币种[:：]人民币)?$",re.sub(r"\s+","",x)) for x in src[:15]):raise ValueError("unverified statement unit")
+        header="".join(re.sub(r"\s+","",x) for x in src[:15])
+        units=re.findall(r"单位[:：](?:人民币)?(亿元|万元|千元|百元|元)",header)
+        if not units or any(u!="元" for u in units):raise ValueError("unverified statement unit")
         hits=[]
         for line in src:
             norm=re.sub(r"\s+","",line)
