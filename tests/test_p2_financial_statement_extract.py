@@ -45,3 +45,12 @@ class ExtractTests(unittest.TestCase):
     def test_split_label_not_across_unrelated_line(self):
         t=self.fixture().replace("营业收入 30.00 20.00","营业收入\n其他说明\n  30.00 20.00")
         with self.assertRaises(ValueError):extract(t,"sh.600066")
+    def test_shenzhen_cumulative(self):
+        t=self.fixture().replace("合并利润表","合并年初到报告期末利润表").replace("合并现金流量表","合并年初到报告期末现金流量表")
+        self.assertEqual(extract(t,"sh.600066")["revenue"],"30.00")
+    def test_integer_yuan(self):
+        t=self.fixture().replace("30.00 20.00","30 20")
+        self.assertEqual(extract(t,"sh.600066")["revenue"],"30.00")
+    def test_wrapped_profit(self):
+        t=self.fixture().replace("五、净利润 5.00","五、净利润（净亏损以“-”号填\n列） 5.00")
+        self.assertEqual(extract(t,"sh.600066")["net_profit"],"5.00")
