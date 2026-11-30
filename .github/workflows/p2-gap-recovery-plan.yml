@@ -26,6 +26,10 @@ on:
       - 'collector/p2_financial_gap_retry.py'
       - 'collector/p2_financial_pending_layouts.py'
       - 'collector/p2_financial_full_replay.py'
+      - 'collector/p2_financial_scale_plan.py'
+      - 'collector/p2_financial_scale_execute.py'
+      - 'tests/test_p2_financial_scale_plan.py'
+      - 'tests/test_p2_financial_scale_execute.py'
       - 'tests/test_p2_financial_pilot_closeout.py'
       - 'collector/p2_financial_expansion_plan.py'
       - 'collector/p2_financial_expansion_execute.py'
@@ -101,6 +105,10 @@ on:
       - 'collector/p2_financial_gap_retry.py'
       - 'collector/p2_financial_pending_layouts.py'
       - 'collector/p2_financial_full_replay.py'
+      - 'collector/p2_financial_scale_plan.py'
+      - 'collector/p2_financial_scale_execute.py'
+      - 'tests/test_p2_financial_scale_plan.py'
+      - 'tests/test_p2_financial_scale_execute.py'
       - 'tests/test_p2_financial_pilot_closeout.py'
       - 'collector/p2_financial_expansion_plan.py'
       - 'collector/p2_financial_expansion_execute.py'
@@ -404,6 +412,13 @@ jobs:
           gh api repos/${{ github.repository }}/actions/artifacts/15354722066/zip > pinned-financial-retry-2.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15355681987/zip > pinned-financial-compat.zip
           python -m collector.p2_financial_full_replay --plan p2-financial-expansion-plan.json --ledger p2-financial-pilot-closeout/ledger.json --archives pinned-financial.zip pinned-financial-2.zip pinned-financial-3.zip pinned-financial-expansion-1.zip pinned-financial-expansion-all.zip pinned-financial-retry-1.zip pinned-financial-retry-2.zip pinned-financial-compat.zip --out p2-financial-full-replay
+      - name: Plan 500 issuer expansion and execute first two bounded batches
+        run: |
+          python -m unittest tests.test_p2_financial_scale_plan tests.test_p2_financial_scale_execute -v
+          python -m collector.p2_financial_scale_plan --aggregate p2-refresh-aggregate.json --pilot-plan p2-financial-expansion-plan.json --ledger p2-financial-full-replay/ledger.json --out p2-financial-scale-plan.json
+          for i in 1 2; do
+            python -m collector.p2_financial_scale_execute --plan p2-financial-scale-plan.json --aggregate p2-refresh-aggregate.json --pilot-plan p2-financial-expansion-plan.json --ledger p2-financial-full-replay/ledger.json --batch-index "$i" --out "p2-financial-scale-$i"
+          done
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -432,6 +447,8 @@ jobs:
             p2-financial-gap-retry/
             p2-financial-pending-layouts.json
             p2-financial-full-replay/
+            p2-financial-scale-plan.json
+            p2-financial-scale-*/
             p2-financial-expansion-2/
             p2-financial-expansion-3/
             p2-financial-expansion-4/
