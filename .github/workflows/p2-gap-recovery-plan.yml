@@ -15,6 +15,8 @@ on:
       - 'collector/p2_effective_universe.py'
       - 'collector/p2_technical_score.py'
       - 'collector/p2_fundamental_contract.py'
+      - 'collector/p2_financial_pdf_pilot.py'
+      - 'tests/test_p2_financial_pdf_pilot.py'
       - 'tests/test_p2_fundamental_contract.py'
       - 'tests/test_p2_technical_score.py'
       - 'tests/test_p2_effective_universe.py'
@@ -67,6 +69,8 @@ on:
       - 'collector/p2_effective_universe.py'
       - 'collector/p2_technical_score.py'
       - 'collector/p2_fundamental_contract.py'
+      - 'collector/p2_financial_pdf_pilot.py'
+      - 'tests/test_p2_financial_pdf_pilot.py'
       - 'tests/test_p2_fundamental_contract.py'
       - 'tests/test_p2_technical_score.py'
       - 'tests/test_p2_effective_universe.py'
@@ -252,6 +256,11 @@ jobs:
           python -m unittest tests.test_p2_fundamental_contract -v
           printf '[]\n' > p2-fundamental-input.json
           python -m collector.p2_fundamental_contract --input p2-fundamental-input.json --asof 2026-11-25 --out p2-fundamental-contract.json
+      - name: Bounded official financial PDF pilot
+        run: |
+          python -m unittest tests.test_p2_financial_pdf_pilot -v
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          python -m collector.p2_financial_pdf_pilot --out p2-financial-pilot
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -266,6 +275,7 @@ jobs:
             p2-effective-universe.json
             p2-technical-score.json
             p2-fundamental-contract.json
+            p2-financial-pilot/
             p2-short-signal-replay.json
             p2-short-horizon-proxy.json
             p2-short-risk-proxy.json
