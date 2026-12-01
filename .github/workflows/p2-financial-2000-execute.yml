@@ -1,9 +1,6 @@
 name: P2 financial 2000 issuer execution (NO TRADES)
 on:
-  pull_request:
-    paths:
-      - 'collector/p2_financial_2000_execute.py'
-      - '.github/workflows/p2-financial-2000-execute.yml'
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
