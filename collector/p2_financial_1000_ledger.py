@@ -6,7 +6,7 @@ from collector.p2_financial_1000_execute import PLAN_PIN
 from collector.p2_financial_evidence_ledger import merge
 from collector.p2_gap_disposition import safe
 BASE_PIN="65c8a6c27b1b92ea0c0b085d57f732ee3bb3cd9f33e5cebb2cb1a50c7f676be6"
-PINS=(("a3f426a95df94b82181f08d0cddc8ea01166c80804f659d3a70f9f858e081778",tuple(range(1,6))),("eddb7187c0d011edef4655c8b753b0aefc0b5f25bb52e7634e4841c4d7742b8a",tuple(range(6,11))))
+PINS=(("a3f426a95df94b82181f08d0cddc8ea01166c80804f659d3a70f9f858e081778",tuple(range(1,6))),("eddb7187c0d011edef4655c8b753b0aefc0b5f25bb52e7634e4841c4d7742b8a",tuple(range(6,11))),("ffe626994e9b2253e2a487153cba5f377ff62ff1bb24e69357e8597071ef7111",tuple(range(11,16))))
 def run(baseline,plan_archive,paths):
     base,q=read(baseline,BASE_PIN,["ledger.json","queue.json"])
     plan,=read(plan_archive,PLAN_PIN,["p2-financial-1000-plan.json"])
