@@ -1,0 +1,61 @@
+name: P2 financial full market broad layout audit (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_full_market_broad_layout_audit.py'
+      - '.github/workflows/p2-financial-full-market-broad-layout-audit.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Replay pinned PDFs offline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          python -m unittest collector.p2_financial_duplicate_heading_test collector.p2_financial_profit_layout_test collector.p2_financial_split_profit_test
+          gh api repos/${{ github.repository }}/actions/artifacts/15470939078/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15455331686/zip > archive1.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15455177241/zip > archive2.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15455848212/zip > archive3.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15455992820/zip > archive4.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15457375959/zip > archive5.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15456393548/zip > archive6.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15457846955/zip > archive7.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15456949484/zip > archive8.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15458153951/zip > archive9.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15458128404/zip > archive10.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15459307351/zip > archive11.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15459476715/zip > archive12.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15445016649/zip > archive13.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15445461087/zip > archive14.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15445042432/zip > archive15.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15445776787/zip > archive16.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15446597625/zip > archive17.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15447611007/zip > archive18.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15448725903/zip > archive19.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15448032077/zip > archive20.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15447604704/zip > archive21.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15448531946/zip > archive22.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15457049959/zip > archive23.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15457224064/zip > archive24.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15457838224/zip > archive25.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15460362969/zip > archive26.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15460127536/zip > archive27.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15460780935/zip > archive28.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15461768064/zip > archive29.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15461623341/zip > archive30.zip
+          python -m collector.p2_financial_full_market_broad_layout_audit --baseline baseline.zip --archives archive1.zip archive2.zip archive3.zip archive4.zip archive5.zip archive6.zip archive7.zip archive8.zip archive9.zip archive10.zip archive11.zip archive12.zip archive13.zip archive14.zip archive15.zip archive16.zip archive17.zip archive18.zip archive19.zip archive20.zip archive21.zip archive22.zip archive23.zip archive24.zip archive25.zip archive26.zip archive27.zip archive28.zip archive29.zip archive30.zip --out p2-financial-full-market-broad-layout-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-full-market-broad-layout-audit
+          path: p2-financial-full-market-broad-layout-audit.json
+          if-no-files-found: error
