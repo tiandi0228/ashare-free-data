@@ -36,6 +36,15 @@ def extract(text,code):
         hits=[]
         pending=None
         for i,line in enumerate(src):
+            # A wrapped ownership sub-row is not consolidated net profit.
+            # Exclude only an explicit preceding ownership label; do not
+            # suppress other duplicate totals.
+            if key=="net_profit" and i>0:
+                previous=re.sub(r"\s+","",src[i-1])
+                current=re.sub(r"\s+","",line)
+                if re.fullmatch(r"(?:\d+[.、])?归属于母公司(?:股东|所有者)的",previous) and current.startswith("净利润"):
+                    pending=None
+                    continue
             # Observed three-line layout: label prefix, both ordered
             # numeric columns on the same line, then exact label suffix.
             # Do not infer the order of values split across different lines.
