@@ -1,9 +1,6 @@
 name: P2 financial full market execution (NO TRADES)
 on:
-  pull_request:
-    paths:
-      - 'collector/p2_financial_full_market_execute.py'
-      - '.github/workflows/p2-financial-full-market-execute.yml'
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
