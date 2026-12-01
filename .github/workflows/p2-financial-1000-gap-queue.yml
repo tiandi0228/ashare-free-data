@@ -20,8 +20,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/${{ github.repository }}/actions/artifacts/15442464286/zip > ledger.zip
-          echo 'e89aa7365472afa006509b343aed9fcddc87bec9ca5083846b15a8cdb9d8215f  ledger.zip' | sha256sum -c -
+          gh api repos/${{ github.repository }}/actions/artifacts/15444175015/zip > ledger.zip
+          echo '1e87654ded5f5c6b1a5298d8c8a0ef788a42ecbf199cbd220841be848aed2268  ledger.zip' | sha256sum -c -
           unzip -p ledger.zip p2-financial-1000-ledger.json > ledger.json
           python -m collector.p2_financial_scale_gap_queue --ledger ledger.json --out gap-queue.json
       - uses: actions/upload-artifact@v4
