@@ -29,7 +29,7 @@ def extract(text,code):
         if not units or any(u!="元" for u in units):raise ValueError("unverified statement unit")
         hits=[]
         pending=None
-        for line in src:
+        for i,line in enumerate(src):
             # Separate exact row label from numeric columns; permit explicit
             # accounting numbering and a known profit/loss explanatory suffix.
             # Strip only a known accounting item number, not a data column.
@@ -46,6 +46,9 @@ def extract(text,code):
                 continue
             label=re.sub(r"\s+","",line[:m.start()])
             if pending is not None and (not label or (key=="net_profit" and PROFIT_LABEL.fullmatch(pending+label))):label=pending+label
+            if key=="net_profit" and pending and not PROFIT_LABEL.fullmatch(label) and label==pending and i+1<len(src):
+                tail=re.sub(r"\s+","",src[i+1])
+                if PROFIT_LABEL.fullmatch(label+tail):label+=tail
             pending=None
             label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
             if key=="net_profit":
