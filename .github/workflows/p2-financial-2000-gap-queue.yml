@@ -1,0 +1,32 @@
+name: P2 financial 2000 issuer gap queue (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_scale_gap_queue.py'
+      - '.github/workflows/p2-financial-2000-gap-queue.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify pinned cumulative ledger and classify all 2000 issuers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15444464178/zip > ledger.zip
+          echo '31fcfebedad52d28bb03d27929241921b8bd3777531cf8365ecf3522e47c72ff  ledger.zip' | sha256sum -c -
+          unzip -p ledger.zip p2-financial-2000-ledger.json > ledger.json
+          python -m collector.p2_financial_scale_gap_queue --ledger ledger.json --out gap-queue.json
+          python -c 'import json; q=json.load(open("gap-queue.json")); assert q["counts"]==dict(missing_original=69,unattempted=800,parse_pending=62,review=0,values=1069); assert q["attempted_issuers"]==1200 and q["target_issuers"]==2000 and q["trade_gate"]=="BLOCKED"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-2000-gap-queue
+          path: gap-queue.json
+          if-no-files-found: error
