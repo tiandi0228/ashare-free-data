@@ -1,0 +1,33 @@
+name: P2 financial scale gap retry (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_scale_gap_retry.py'
+      - 'tests/test_p2_financial_scale_gap_retry.py'
+      - '.github/workflows/p2-financial-scale-gap-retry.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Retry only audited missing originals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15377189663/zip > pinned-scale-gap-audit.zip
+          for i in 1 2 3 4; do
+            python -m collector.p2_financial_scale_gap_retry --archive pinned-scale-gap-audit.zip --batch-index "$i" --out "p2-financial-scale-retry-$i"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-scale-gap-retry
+          path: p2-financial-scale-retry-*/
+          if-no-files-found: error
