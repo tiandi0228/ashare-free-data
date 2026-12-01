@@ -5,7 +5,7 @@ from collector.p2_gap_disposition import safe
 def build(ledger):
     safe(ledger)
     target=ledger.get("target_issuers",500)
-    if type(target)!=int or target not in (500,1000,2000):raise ValueError("unsupported target")
+    if type(target)!=int or target not in (500,1000,2000,3194):raise ValueError("unsupported target")
     records={r["code"]:r for r in ledger["records"]}
     if len(records)!=len(ledger["records"]):raise ValueError("duplicate ledger issuer")
     missing=ledger["missing_attempted"];unattempted=ledger["unattempted"]
