@@ -24,11 +24,11 @@ jobs:
           gh api repos/${{ github.repository }}/actions/artifacts/15358999889/zip > universe.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15442776525/zip > baseline.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15442856857/zip > plan.zip
-          for i in 6 7 8 9 10; do
+          for i in 11 12 13 14 15; do
             python -m collector.p2_financial_1000_execute --universe universe.zip --baseline baseline.zip --plan plan.zip --batch-index "$i" --out "p2-financial-1000-$i"
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: p2-financial-1000-execute-6-10
+          name: p2-financial-1000-execute-11-15
           path: p2-financial-1000-*/
           if-no-files-found: error
