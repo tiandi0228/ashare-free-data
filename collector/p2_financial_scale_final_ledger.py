@@ -17,7 +17,7 @@ def run(base_archive,retry_archive):
                     rows.append(dict(code=r["code"],announcement_id=v["announcement_id"],source_sha256=v["source_sha256"],source=s,values=vals))
     with zipfile.ZipFile(retry_archive) as z:
         if len(set(z.namelist()))!=len(z.namelist()):raise ValueError("duplicate members")
-        folder="final-gaps/retry"
+        folder="retry"
         rec=json.loads(z.read(folder+"/report.json"));rpt=json.loads(z.read(folder+"/batch/report.json"))
         safe(rec);safe(rpt)
         codes=q["retry_batches"][0]["codes"]
