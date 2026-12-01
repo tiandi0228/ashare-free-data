@@ -1,0 +1,34 @@
+name: P2 financial 1000 issuer execution (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_1000_execute.py'
+      - '.github/workflows/p2-financial-1000-execute.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Collect first 100 new issuers against frozen scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15358999889/zip > universe.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15442776525/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15442856857/zip > plan.zip
+          for i in 1 2 3 4 5; do
+            python -m collector.p2_financial_1000_execute --universe universe.zip --baseline baseline.zip --plan plan.zip --batch-index "$i" --out "p2-financial-1000-$i"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-1000-execute
+          path: p2-financial-1000-*/
+          if-no-files-found: error
