@@ -28,7 +28,9 @@ jobs:
           gh api repos/${{ github.repository }}/actions/artifacts/15445776787/zip > batches16-20.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15446597625/zip > batches21-25.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15447611007/zip > batches26-30.zip
-          python -m collector.p2_financial_2000_ledger --baseline baseline.zip --plan plan.zip --archives batches1-5.zip batches6-10.zip batches11-15.zip batches16-20.zip batches21-25.zip batches26-30.zip --out p2-financial-2000-ledger.json
+          gh api repos/${{ github.repository }}/actions/artifacts/15448725903/zip > batches31-35.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15448032077/zip > batches36-40.zip
+          python -m collector.p2_financial_2000_ledger --baseline baseline.zip --plan plan.zip --archives batches1-5.zip batches6-10.zip batches11-15.zip batches16-20.zip batches21-25.zip batches26-30.zip batches31-35.zip batches36-40.zip --out p2-financial-2000-ledger.json
       - uses: actions/upload-artifact@v4
         with:
           name: p2-financial-2000-ledger
