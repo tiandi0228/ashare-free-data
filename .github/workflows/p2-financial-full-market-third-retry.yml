@@ -1,0 +1,43 @@
+name: P2 financial full market third retry (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_full_market_third_retry.py'
+      - '.github/workflows/p2-financial-full-market-third-retry.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - group: '1-4'
+            batches: '1 2 3 4'
+          - group: '5-7'
+            batches: '5 6 7'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Recover audited missing reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BATCHES: ${{ matrix.batches }}
+        run: |
+          python -m unittest collector.p2_financial_source_quarantine_test
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15461247059/zip > baseline.zip
+          for i in $BATCHES; do
+            python -m collector.p2_financial_full_market_third_retry --archive baseline.zip --batch-index "$i" --out "p2-financial-full-market-third-retry-$i"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-full-market-third-retry-${{ matrix.group }}
+          path: p2-financial-full-market-third-retry-*/
+          if-no-files-found: error
