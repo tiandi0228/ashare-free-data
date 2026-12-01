@@ -54,3 +54,20 @@ class ExtractTests(unittest.TestCase):
     def test_wrapped_profit(self):
         t=self.fixture().replace("五、净利润 5.00","五、净利润（净亏损以“-”号填\n列） 5.00")
         self.assertEqual(extract(t,"sh.600066")["net_profit"],"5.00")
+
+    def test_real_three_line_profit_layout(self):
+        t=self.fixture().replace("五、净利润 5.00 3.00","五、净利润(净亏损以“-”号填\n      1,685,257,840.56  1,908,077,382.00\n列)\n(一)按经营持续性分类\n1.持续经营净利润(净亏损\n      1,685,257,840.56  1,908,077,382.00\n以“-”号填列)")
+        r=extract(t,"sh.600066")
+        self.assertEqual((r["net_profit"],r["prior_net_profit"]),("1685257840.56","1908077382.00"))
+    def test_three_line_negative_profit(self):
+        t=self.fixture().replace("五、净利润 5.00 3.00","五、净利润(净亏损以“-”号填\n    -1,146,678,761.96 -1,399,216,605.60\n列)")
+        self.assertEqual(extract(t,"sh.600066")["net_profit"],"-1146678761.96")
+    def test_three_line_missing_suffix_rejected(self):
+        t=self.fixture().replace("五、净利润 5.00 3.00","五、净利润(净亏损以“-”号填\n    5.00 3.00\n其他说明\n列)")
+        with self.assertRaises(ValueError):extract(t,"sh.600066")
+    def test_three_line_extra_numeric_column_rejected(self):
+        t=self.fixture().replace("五、净利润 5.00 3.00","五、净利润(净亏损以“-”号填\n    5.00 3.00 2.00\n列)")
+        with self.assertRaises(ValueError):extract(t,"sh.600066")
+    def test_three_line_subcategory_not_substitute(self):
+        t=self.fixture().replace("五、净利润 5.00 3.00","1.持续经营净利润(净亏损以“-”号填\n    5.00 3.00\n列)")
+        with self.assertRaises(ValueError):extract(t,"sh.600066")
