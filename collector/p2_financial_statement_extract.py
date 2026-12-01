@@ -16,7 +16,12 @@ def extract(text,code):
         s=re.sub(r"\s+","",line)
         heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"+(v if k=="balance" else v.replace("合并","合并(?:年初到报告期末)?")),s)),None)
         if heading:
-            if heading in sections:raise ValueError("duplicate consolidated section")
+            if heading in sections:
+                # A consecutive duplicate title with only whitespace between
+                # contains no statement evidence. Never discard a populated
+                # section or merge across another statement boundary.
+                if active!=heading or any(x.strip() for x in sections[heading]):
+                    raise ValueError("duplicate consolidated section")
             active=heading;sections[active]=[];continue
         if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?母公司(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)",s):active=None
         if active:sections[active].append(line)
