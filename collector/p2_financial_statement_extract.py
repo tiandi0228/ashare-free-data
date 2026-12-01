@@ -23,10 +23,11 @@ def extract(text,code):
     if set(sections)!=set(HEADINGS):raise ValueError("missing consolidated section")
     def row(section,key,n):
         src=sections[section]
-        # Only explicit yuan units, not inferred from magnitudes.
+        # Explicit statement units only; normalize to CNY without guessing.
         header="".join(re.sub(r"\s+","",x) for x in src[:15])
-        units=re.findall(r"单位[:：](?:人民币)?(亿元|万元|千元|百元|元)",header)
-        if not units or any(u!="元" for u in units):raise ValueError("unverified statement unit")
+        units=re.findall(r"单位[:：](?:人民币)?(亿元|百万元|万元|千元|百元|元)",header)
+        if not units or len(set(units))!=1:raise ValueError("unverified statement unit")
+        scale=Decimal({"亿元":100000000,"百万元":1000000,"万元":10000,"千元":1000,"百元":100,"元":1}[units[0]])
         hits=[]
         pending=None
         for i,line in enumerate(src):
@@ -55,7 +56,7 @@ def extract(text,code):
                 label=re.sub(r"\((?:净亏损|亏损)以[“\"‘']?[-－−][”\"’']?号填列\)$","",label)
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])
-            if len(vals)==n:hits.append([format(Decimal(v.replace(",","").replace("−","-")),".2f") for v in vals])
+            if len(vals)==n:hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
         if len(hits)!=1:raise ValueError("ambiguous/missing row "+key)
         return hits[0]
     rev=row("income","revenue",2);profit=row("income","net_profit",2);cash=row("cash","operating_cash_flow",2);assets=row("balance","assets",2);debt=row("balance","liabilities",2)
