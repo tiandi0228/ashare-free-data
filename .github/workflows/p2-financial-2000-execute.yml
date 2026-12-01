@@ -16,10 +16,10 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - group: '31-35'
-            batches: '31 32 33 34 35'
-          - group: '36-40'
-            batches: '36 37 38 39 40'
+          - group: '41-45'
+            batches: '41 42 43 44 45'
+          - group: '46-50'
+            batches: '46 47 48 49 50'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
