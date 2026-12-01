@@ -33,7 +33,7 @@ jobs:
           gh api repos/${{ github.repository }}/actions/artifacts/15456949484/zip > batch8.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15458153951/zip > batch9.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15458128404/zip > batch10.zip
-          python -m unittest collector.p2_financial_duplicate_heading_test collector.p2_financial_profit_layout_test
+          python -m unittest collector.p2_financial_duplicate_heading_test collector.p2_financial_profit_layout_test collector.p2_financial_split_profit_test
           python -m collector.p2_financial_full_market_extended_layout_audit --baseline baseline.zip --archives batch1.zip batch2.zip batch3.zip batch4.zip batch5.zip batch6.zip batch7.zip batch8.zip batch9.zip batch10.zip --out p2-financial-full-market-extended-layout-audit.json
       - uses: actions/upload-artifact@v4
         with:
