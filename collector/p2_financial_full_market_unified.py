@@ -5,7 +5,7 @@ from collector.p2_financial_1000_plan import read
 from collector.p2_financial_scale_gap_queue import build
 from collector.p2_gap_disposition import safe
 BASE="cc285983a8494f94cdf334951f6210ac2c677d6ec99dec0576ab6c1b86af6aba"
-SCAN="d058645b061b193d0ed09a749811736cfad1062b14bcbddd1faa71f1a2b9a5af"
+SCAN="8ad339a97eca0b9031190c6635901f3db5a05068ba9618eb4da7961dbc244034"
 def combine(base,scan,recovery,repair):
     for l in (base,scan,recovery,repair):
         safe(l);build(l)
@@ -34,7 +34,7 @@ def run(base,scan,recovery,repair,recovery_pin,repair_pin):
     r,rq=read(recovery,recovery_pin,["ledger.json","queue.json"])
     f,fq=read(repair,repair_pin,["ledger.json","queue.json"])
     if build(r)!=rq or build(f)!=fq:raise ValueError("audit queue mismatch")
-    if build(b)["counts"]!=dict(missing_original=231,unattempted=594,parse_pending=150,review=0,values=2219) or build(s)["counts"]!=dict(missing_original=269,unattempted=394,parse_pending=157,review=0,values=2374):raise ValueError("wrong frozen baseline")
+    if build(b)["counts"]!=dict(missing_original=231,unattempted=594,parse_pending=150,review=0,values=2219) or build(s)["counts"]!=dict(missing_original=307,unattempted=194,parse_pending=166,review=0,values=2527):raise ValueError("wrong frozen baseline")
     return combine(b,s,r,f)
 if __name__=="__main__":
     p=argparse.ArgumentParser()
