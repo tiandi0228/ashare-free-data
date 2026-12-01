@@ -20,7 +20,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api repos/${{ github.repository }}/actions/artifacts/15448336331/zip > first.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15448213688/zip > first.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15446568561/zip > retry.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15446376005/zip > scope.zip
           python -m collector.p2_financial_2000_unified_ledger --first first.zip --retry retry.zip --scope scope.zip --out unified
