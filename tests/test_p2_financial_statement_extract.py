@@ -18,7 +18,13 @@ class ExtractTests(unittest.TestCase):
     def test_extract(self):
         self.assertEqual(extract(self.fixture(),"sh.600066"),dict(revenue="30.00",prior_revenue="20.00",net_profit="5.00",prior_net_profit="3.00",operating_cash_flow="6.00",assets="100.00",liabilities="50.00"))
     def test_unit(self):
-        with self.assertRaises(ValueError):extract(self.fixture().replace("单位：元","单位：万元"),"sh.600066")
+        self.assertEqual(extract(self.fixture().replace("单位：元","单位：万元"),"sh.600066")["revenue"],"300000.00")
+    def test_scaled_units(self):
+        for unit,expected in (("人民币千元","30000.00"),("百万元","30000000.00"),("亿元","3000000000.00")):
+            with self.subTest(unit=unit):
+                self.assertEqual(extract(self.fixture().replace("单位：元","单位："+unit),"sh.600066")["revenue"],expected)
+    def test_unknown_unit(self):
+        with self.assertRaises(ValueError):extract(self.fixture().replace("单位：元","单位：美元"),"sh.600066")
     def test_duplicate(self):
         with self.assertRaises(ValueError):extract(self.fixture().replace("营业收入 30.00 20.00","营业收入 30.00 20.00\n营业收入 31.00 21.00"),"sh.600066")
     def test_identity(self):
