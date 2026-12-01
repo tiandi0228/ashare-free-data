@@ -24,7 +24,9 @@ jobs:
           gh api repos/${{ github.repository }}/actions/artifacts/15453520598/zip > plan.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15455331686/zip > batches1-5.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15455177241/zip > batches6-10.zip
-          python -m collector.p2_financial_full_market_ledger --baseline baseline.zip --plan plan.zip --archives batches1-5.zip batches6-10.zip --out p2-financial-full-market-ledger.json
+          gh api repos/${{ github.repository }}/actions/artifacts/15455848212/zip > batches11-15.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15455992820/zip > batches16-20.zip
+          python -m collector.p2_financial_full_market_ledger --baseline baseline.zip --plan plan.zip --archives batches1-5.zip batches6-10.zip batches11-15.zip batches16-20.zip --out p2-financial-full-market-ledger.json
       - uses: actions/upload-artifact@v4
         with:
           name: p2-financial-full-market-ledger
