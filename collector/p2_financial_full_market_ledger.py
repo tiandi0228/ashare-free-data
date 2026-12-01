@@ -6,7 +6,7 @@ from collector.p2_financial_full_market_execute import PLAN_PIN
 from collector.p2_financial_evidence_ledger import merge
 from collector.p2_gap_disposition import safe
 BASE_PIN="59a93c6e5e6018d476c4c91420e82c9d863725c59c9f2490fc02bc1491c57f39"
-PINS=(("eec36b7bb2f106278cbe72aaea613345be74c54feaad98fca00a9b34ab838e84",tuple(range(1,6))),("0b531607c66cc03aa5fb579ef90f10cc1898dc3f19db3fd77b477e21b79a93ec",tuple(range(6,11))),("e0eb834dad39c5b5a3f3cc774ec0312f98c001851985d305a01c2466334454a9",tuple(range(11,16))),("1f193d66602122c8b764d445ffd3ad1b6446037eb00c815d4f5b4226db43d388",tuple(range(16,21))))
+PINS=(("eec36b7bb2f106278cbe72aaea613345be74c54feaad98fca00a9b34ab838e84",tuple(range(1,6))),("0b531607c66cc03aa5fb579ef90f10cc1898dc3f19db3fd77b477e21b79a93ec",tuple(range(6,11))),("e0eb834dad39c5b5a3f3cc774ec0312f98c001851985d305a01c2466334454a9",tuple(range(11,16))),("1f193d66602122c8b764d445ffd3ad1b6446037eb00c815d4f5b4226db43d388",tuple(range(16,21))),("250ba29f28345c35b7867762b76aa0b98d463c0e37ba25a38fbb431a7e2addbb",tuple(range(21,26))),("a36213df5b84ae438e8badab050dc889ceaf796702081a6a40a65702c65263ff",tuple(range(26,31))))
 def run(baseline,plan_archive,paths):
     base,q=read(baseline,BASE_PIN,["ledger.json","queue.json"])
     plan,=read(plan_archive,PLAN_PIN,["p2-financial-full-market-plan.json"])
