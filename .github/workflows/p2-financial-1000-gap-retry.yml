@@ -1,0 +1,32 @@
+name: P2 financial 1000 issuer gap retry (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_1000_gap_retry.py'
+      - '.github/workflows/p2-financial-1000-gap-retry.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Retry 89 previously missing originals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15442774193/zip > baseline.zip
+          for i in 1 2 3 4 5; do
+            python -m collector.p2_financial_1000_gap_retry --archive baseline.zip --batch-index "$i" --out "p2-financial-1000-retry-$i"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-1000-gap-retry
+          path: p2-financial-1000-retry-*/
+          if-no-files-found: error
