@@ -6,7 +6,7 @@ from collector.p2_financial_2000_execute import PLAN_PIN
 from collector.p2_financial_evidence_ledger import merge
 from collector.p2_gap_disposition import safe
 BASE_PIN="1ce2a725b9e9b94dff67b41edbfe57f8fe843cc3ed2ff4944eb9083005f4f9ed"
-PINS=()  # Append independently verified archive digest and batch indices.
+PINS=(("11120ec28d6c10d7dc2ab5e8d1b762d15b05f183892c689275d47805e8a9363e",tuple(range(1,6))),("b7edb7756416c6f1f99c8751373fd2a7503e320da1058f6d12f0eeae69f7b1e8",tuple(range(6,11))))
 def run(baseline,plan_archive,paths):
     base,q=read(baseline,BASE_PIN,["ledger.json","queue.json"])
     plan,=read(plan_archive,PLAN_PIN,["p2-financial-2000-plan.json"])
