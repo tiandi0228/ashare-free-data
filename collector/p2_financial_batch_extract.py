@@ -25,12 +25,20 @@ def verify_pdf(raw):
 def run(discovery,out,pilot,fetch=download):
     safe(discovery);safe(pilot)
     if discovery["asof"]!="2026-11-25" or pilot["asof"]!=discovery["asof"] or not 1<=discovery["requested"]<=20 or len(discovery["records"])!=discovery["requested"]:raise ValueError("wrong scope")
-    out.mkdir(parents=True,exist_ok=True);records=[];seen=set();ids=set()
+    out.mkdir(parents=True,exist_ok=True);records=[];seen=set();ids=set();source_rejected=0
     known={r["code"]:r for r in pilot["records"]}
     for row in discovery["records"]:
         c=row["code"]
         if c in seen:raise ValueError("duplicate issuer")
-        seen.add(c);t=target(row)
+        seen.add(c)
+        try:
+            t=target(row)
+        except ValueError as e:
+            if str(e)!="wrong source" or row["status"]!="SINGLE_REPORT_DISCOVERED":raise
+            # Preserve the original discovery receipt, but never fetch a mismatched URL.
+            source_rejected+=1
+            records.append(dict(code=c,status="DISCOVERY_UNRESOLVED",reason="SOURCE_URL_OR_PUBLICATION_FLAG_MISMATCH",eligible_for_trading=False))
+            continue
         if t is None:
             records.append(dict(code=c,status="DISCOVERY_UNRESOLVED"));continue
         c,ident,url=t
@@ -55,8 +63,8 @@ def run(discovery,out,pilot,fetch=download):
             r.update(status="GENERIC_EXTRACTED_RESEARCH_ONLY",values=values)
         except (OSError,ValueError,subprocess.SubprocessError) as e:r.update(status="EXTRACTION_UNRESOLVED",reason=str(e)[:250])
         records.append(r)
-    if len(ids)!=discovery["single_report_discovered"]:raise ValueError("discovery count mismatch")
-    return dict(asof=discovery["asof"],requested=len(records),pdf_captured=sum("source_sha256" in r for r in records),generic_extracted=sum(r["status"]=="GENERIC_EXTRACTED_RESEARCH_ONLY" for r in records),records=records,officially_certified=0,historical_PIT_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[])
+    if len(ids)+source_rejected!=discovery["single_report_discovered"]:raise ValueError("discovery count mismatch")
+    return dict(asof=discovery["asof"],requested=len(records),pdf_captured=sum("source_sha256" in r for r in records),generic_extracted=sum(r["status"]=="GENERIC_EXTRACTED_RESEARCH_ONLY" for r in records),records=records,source_rejected=source_rejected,officially_certified=0,historical_PIT_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[])
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     for x in ("discovery","pilot","out"):p.add_argument("--"+x,type=Path,required=True)
