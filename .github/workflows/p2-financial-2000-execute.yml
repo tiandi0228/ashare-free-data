@@ -30,6 +30,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BATCHES: ${{ matrix.batches }}
         run: |
+          python -m unittest collector.p2_financial_source_quarantine_test
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
           gh api repos/${{ github.repository }}/actions/artifacts/15358999889/zip > universe.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15442856857/zip > prior-plan.zip
