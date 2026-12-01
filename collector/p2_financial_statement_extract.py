@@ -4,7 +4,7 @@ from decimal import Decimal
 NUM=re.compile(r"(?<![\w.,])[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?(?![\d.,])")
 LABELS={"revenue":("营业收入","其中:营业收入","其中：营业收入"),"net_profit":("五、净利润","四、净利润","三、净利润","净利润"),"operating_cash_flow":("经营活动产生的现金流量净额",),"assets":("资产总计",),"liabilities":("负债合计",)}
 # Match the complete accounting label, including only the known explanatory suffix.
-PROFIT_LABEL=re.compile(r"""净利润(?:\((?:净亏损|亏损)以[“"‘']?[-−][”"’']?号填列\))?""")
+PROFIT_LABEL=re.compile(r"""净利润(?:\((?:净亏损|亏损)以?[“"‘']?[-−][”"’']?(?:号填列|列示)\))?""")
 PROFIT_PREFIXES=tuple("净利润("+loss+"以"+q1+dash+q2+"号填列)" for loss in ("净亏损","亏损") for q1,q2 in (("",""),("“","”"),('"','"'),("‘","’"),("'","'")) for dash in ("-","−"))
 HEADINGS={"balance":"合并资产负债表","income":"合并利润表","cash":"合并现金流量表"}
 def extract(text,code):
@@ -50,10 +50,14 @@ def extract(text,code):
             if key=="net_profit" and pending and not PROFIT_LABEL.fullmatch(label) and label==pending and i+1<len(src):
                 tail=re.sub(r"\s+","",src[i+1])
                 if PROFIT_LABEL.fullmatch(label+tail):label+=tail
+            if key=="net_profit" and i+1<len(src):
+                bare=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
+                tail=re.sub(r"\s+","",src[i+1])
+                if not PROFIT_LABEL.fullmatch(bare) and PROFIT_LABEL.fullmatch(bare+tail):label=bare+tail
             pending=None
             label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
             if key=="net_profit":
-                label=re.sub(r"\((?:净亏损|亏损)以[“\"‘']?[-－−][”\"’']?号填列\)$","",label)
+                label="净利润" if PROFIT_LABEL.fullmatch(label) else label
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])
             if len(vals)==n:hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
