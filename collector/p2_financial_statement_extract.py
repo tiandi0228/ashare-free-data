@@ -36,6 +36,19 @@ def extract(text,code):
         hits=[]
         pending=None
         for i,line in enumerate(src):
+            # Observed three-line layout: label prefix, both ordered
+            # numeric columns on the same line, then exact label suffix.
+            # Do not infer the order of values split across different lines.
+            if key=="net_profit" and i+2<len(src):
+                prefix=re.sub(r"\s+","",line)
+                prefix=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",prefix)
+                tail=re.sub(r"\s+","",src[i+2])
+                middle=src[i+1].strip()
+                tokens=list(NUM.finditer(middle))
+                if prefix.startswith("净利润(") and not PROFIT_LABEL.fullmatch(prefix) and PROFIT_LABEL.fullmatch(prefix+tail) and len(tokens)==n and not NUM.sub("",middle).strip() and all(len(middle[a.end():b.start()])>=2 for a,b in zip(tokens,tokens[1:])):
+                    hits.append([format(Decimal(t.group().replace(",","").replace("−","-"))*scale,".2f") for t in tokens])
+                    pending=None
+                    continue
             # Separate exact row label from numeric columns; permit explicit
             # accounting numbering and a known profit/loss explanatory suffix.
             # Strip only a known accounting item number, not a data column.
