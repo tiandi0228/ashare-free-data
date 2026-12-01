@@ -1,0 +1,34 @@
+name: P2 financial full market tail retry (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_full_market_tail_retry.py'
+      - '.github/workflows/p2-financial-full-market-tail-retry.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify exact disjoint scope and recover missing reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m unittest collector.p2_financial_source_quarantine_test collector.p2_financial_profit_layout_test
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15459467554/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15458809890/zip > scan.zip
+          for i in 1 2; do
+            python -m collector.p2_financial_full_market_tail_retry --baseline baseline.zip --scan scan.zip --batch-index "$i" --out "p2-financial-full-market-tail-retry-$i"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-full-market-tail-retry
+          path: p2-financial-full-market-tail-retry-*/
+          if-no-files-found: error
