@@ -3,6 +3,9 @@ import re,unicodedata
 from decimal import Decimal
 NUM=re.compile(r"(?<![\w.,])[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?(?![\d.,])")
 LABELS={"revenue":("营业收入","其中:营业收入","其中：营业收入"),"net_profit":("五、净利润","四、净利润","三、净利润","净利润"),"operating_cash_flow":("经营活动产生的现金流量净额",),"assets":("资产总计",),"liabilities":("负债合计",)}
+# Match the complete accounting label, including only the known explanatory suffix.
+PROFIT_LABEL=re.compile(r"""净利润(?:\((?:净亏损|亏损)以[“"‘']?[-−][”"’']?号填列\))?""")
+PROFIT_PREFIXES=tuple("净利润("+loss+"以"+q1+dash+q2+"号填列)" for loss in ("净亏损","亏损") for q1,q2 in (("",""),("“","”"),('"','"'),("‘","’"),("'","'")) for dash in ("-","−"))
 HEADINGS={"balance":"合并资产负债表","income":"合并利润表","cash":"合并现金流量表"}
 def extract(text,code):
     text=unicodedata.normalize("NFKC",text)
@@ -35,12 +38,14 @@ def extract(text,code):
             if not m:
                 label=re.sub(r"\s+","",line)
                 label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
-                if key=="net_profit" and re.fullmatch(r"净利润\((?:净亏损|亏损)以[“\"‘\x27]?[-−][”\"’\x27]?号填",label):
-                    pending=label;continue
+                if key=="net_profit":
+                    joined=(pending or "")+label
+                    if any(x.startswith(joined) for x in PROFIT_PREFIXES) and joined!="净利润":
+                        pending=joined;continue
                 pending=label if label in ("营业收入","其中:营业收入","净利润","经营活动产生的现金流量净额","资产总计","负债合计") else None
                 continue
             label=re.sub(r"\s+","",line[:m.start()])
-            if pending is not None and (not label or (key=="net_profit" and label=="列)" and pending.endswith("号填"))):label=pending+label
+            if pending is not None and (not label or (key=="net_profit" and PROFIT_LABEL.fullmatch(pending+label))):label=pending+label
             pending=None
             label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
             if key=="net_profit":
