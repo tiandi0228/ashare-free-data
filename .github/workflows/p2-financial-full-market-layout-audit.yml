@@ -1,0 +1,34 @@
+name: P2 financial full market layout audit (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_full_market_layout_audit.py'
+      - '.github/workflows/p2-financial-full-market-layout-audit.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify immutable originals and replay unresolved statements
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15457380586/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15455331686/zip > batch1.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15455177241/zip > batch2.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15455848212/zip > batch3.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15455992820/zip > batch4.zip
+          python -m collector.p2_financial_full_market_layout_audit --baseline baseline.zip --archives batch1.zip batch2.zip batch3.zip batch4.zip --out p2-financial-full-market-layout-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-full-market-layout-audit
+          path: p2-financial-full-market-layout-audit.json
+          if-no-files-found: error
