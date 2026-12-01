@@ -23,7 +23,8 @@ jobs:
           gh api repos/${{ github.repository }}/actions/artifacts/15442532969/zip > baseline.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15442856857/zip > plan.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15443041462/zip > batches1-5.zip
-          python -m collector.p2_financial_1000_ledger --baseline baseline.zip --plan plan.zip --archives batches1-5.zip --out p2-financial-1000-ledger.json
+          gh api repos/${{ github.repository }}/actions/artifacts/15443300778/zip > batches6-10.zip
+          python -m collector.p2_financial_1000_ledger --baseline baseline.zip --plan plan.zip --archives batches1-5.zip batches6-10.zip --out p2-financial-1000-ledger.json
       - uses: actions/upload-artifact@v4
         with:
           name: p2-financial-1000-ledger
