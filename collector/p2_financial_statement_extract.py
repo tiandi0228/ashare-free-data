@@ -35,14 +35,19 @@ def extract(text,code):
         if not any(re.fullmatch(r"(?:[一二三四五六七八九十\d]+[、.]?)?合并(?:年初到报告期末)?(?:利润表|现金流量表)",re.sub(r"\s+","",h)) for h in tail):
             lines=prefix
     def analysis_header(header_lines):
-        # Accept observed synonymous column names, only in one header
-        # or two adjacent lines. Do not borrow evidence from data rows.
+        # Explicit comparative columns, not commentary text or numeric rows.
         rates=r"(?:变动率|变动比率|变动比例|变动幅度|增减幅度|波动比例|增减率|变化率|同比增减)"
         reasons=r"(?:主要变动原因说明|变动原因说明|变动原因|主要原因|变动说明|原因分析)"
+        labels=r"(?:报表项目|科目名称|主要财务指标|项目|科目|资产)"
         for i,h in enumerate(header_lines):
-            for s in (h,h+header_lines[i+1] if i+1<len(header_lines) else h):
-                if re.search(r"(?:报表项目|科目名称|主要财务指标|项目|科目)",s) and re.search(rates,s) and re.search(reasons,s) and not re.search(r"\d[,.]\d{2}|\d%",s) and len(s)<160:
-                    return True
+            for width in (1,2,3):
+                parts=header_lines[i:i+width]
+                if len(parts)!=width or any(re.search(r"\d[,.]\d{2}|\d%",p) for p in parts):continue
+                s="".join(parts)
+                if len(s)>=160 or not re.search(labels,s):continue
+                if re.search(rates,s) and (re.search(reasons,s) or "变动金额" in s):return True
+                # Exact split change-rate header, with explicit amount and reason.
+                if width==3 and parts[0]=="变动幅" and parts[2]=="度" and "变动金额" in parts[1] and "变动原因" in parts[1]:return True
         return False
     # A management discussion can reuse all three statement titles.
     # Exclude earlier titles only when their local header explicitly has
