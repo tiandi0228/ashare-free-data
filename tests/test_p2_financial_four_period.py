@@ -57,6 +57,22 @@ class FourPeriodTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "row net_profit"):
             extract(report(self.HEADER, profit=profit+"\n"+profit), "sz.000001")
 
+    def test_observed_split_period_header(self):
+        header = "\n".join([
+            "年初至报告期          上年年初至报告期",
+            "本期金额           上期金额",
+            "项目 (7-9 月)        (7-9 月)",
+            "期末金额             期末金额",
+            "(1-9 月)          (1-9 月)",
+        ])
+        values = extract(report(header), "sz.000001")
+        self.assertEqual(values["revenue"], "103100000000.00")
+        self.assertEqual(values["prior_revenue"], "100668000000.00")
+        with self.assertRaisesRegex(ValueError, "row revenue"):
+            extract(report(header.replace("年初至报告期          上年年初至报告期",
+                                          "上年年初至报告期          年初至报告期")), "sz.000001")
+
+
 
 if __name__ == "__main__":
     unittest.main()
