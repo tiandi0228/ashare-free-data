@@ -12,6 +12,28 @@ def extract(text,code):
     compact=re.sub(r"\s+","",text)
     if code[-6:] not in compact or not any(x in compact for x in ("2026年第三季度报告","2026年三季度报告")):raise ValueError("wrong report identity")
     lines=text.splitlines();sections={};active=None
+    # Only exclude the explicit year-opening adjustment appendix after all
+    # three consolidated statements. A matching three-column adjustment
+    # header is required; never choose the first of two competing reports.
+    adjustment_title=re.compile(r"\(三\)2026年起首次执行新会计准则或准则解释等涉及调整首次执行当年年初的财务报表")
+    adjustment_header=re.compile(r"项目2025年12月31日2026年1月1日调整数")
+    cut=[]
+    for i,line in enumerate(lines):
+        if not adjustment_title.fullmatch(re.sub(r"\s+","",line)):continue
+        for j in range(i+1,min(i+80,len(lines))):
+            if re.sub(r"\s+","",lines[j])!="合并资产负债表":continue
+            if any(adjustment_header.fullmatch(re.sub(r"\s+","",h)) for h in lines[j+1:j+8]):
+                # Reject if another consolidated title intervenes.
+                if not any(re.fullmatch(r"(?:合并(?:年初到报告期末)?)(?:资产负债表|利润表|现金流量表)",re.sub(r"\s+","",h)) for h in lines[i+1:j]):
+                    cut.append(i)
+            break
+    if len(cut)==1:
+        prefix=lines[:cut[0]]
+        tail=lines[cut[0]:]
+        # Only the observed opening-balance appendix is eligible. Do not
+        # discard subsequent consolidated income/cash flow statements.
+        if not any(re.fullmatch(r"(?:[一二三四五六七八九十\d]+[、.]?)?合并(?:年初到报告期末)?(?:利润表|现金流量表)",re.sub(r"\s+","",h)) for h in tail):
+            lines=prefix
     for line in lines:
         s=re.sub(r"\s+","",line)
         heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"+(v if k=="balance" else v.replace("合并","合并(?:年初到报告期末)?")),s)),None)
