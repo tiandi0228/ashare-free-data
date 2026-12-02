@@ -81,7 +81,7 @@ def run(baseline,paths,triage):
                         lines=unicodedata.normalize("NFKC",t).splitlines()
                         rec["failed_row_context"]=[
                             dict(line=i+1,row=line[:300],
-                                 before=[x[:300] for x in lines[max(0,i-3):i]],
+                                 before=[x[:300] for x in lines[max(0,i-(18 if key=='revenue' else 3)):i]],
                                  after=[x[:300] for x in lines[i+1:i+4]])
                             for i,line in enumerate(lines)
                             if re.search(pattern,re.sub(r"\s+","",line))
