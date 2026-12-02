@@ -1,0 +1,75 @@
+name: P2 financial residual triage (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_residual_triage.py'
+      - 'tests/test_p2_financial_residual_triage.py'
+      - 'collector/p2_financial_scale_gap_queue.py'
+      - 'collector/p2_gap_disposition.py'
+      - '.github/workflows/p2-financial-residual-triage.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run focused tests
+        run: python -m unittest tests.test_p2_financial_residual_triage -v
+      - name: Replay pinned research artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir inputs
+          gh api repos/${{ github.repository }}/actions/artifacts/15573314966/zip > inputs/ledger.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15574790276/zip > inputs/duplicate.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15574480573/zip > inputs/heading.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15574620564/zip > inputs/revenue.zip
+          cd inputs
+          sha256sum -c <<'EOF'
+          7e90a172b521a5acc5e1efcfbda3e72282f93bbd70d1b6c0c4af661a5a121a89  ledger.zip
+          83a40d99b12163680bcef4f24eb9d153d1130a4400a3cfd1d5ac80bbe523e865  duplicate.zip
+          23ad648ce84457a928c6b107aef0ef24854ecec7a3e19e6dd8b5e23bf402c45b  heading.zip
+          bc42ba0525e58c6e49cf682689bfb3602dfbc72d949dfa0e8ea491a2c8705e44  revenue.zip
+          EOF
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          for archive, leaf in [
+              ("ledger", "ledger.json"),
+              ("duplicate", "p2-financial-duplicate-heading-context.json"),
+              ("heading", "p2-financial-heading-evidence.json"),
+              ("revenue", "p2-financial-revenue-original-context.json"),
+          ]:
+              with zipfile.ZipFile(archive + ".zip") as z:
+                  members = [n for n in z.namelist() if n.rsplit("/", 1)[-1] == leaf]
+                  if len(members) != 1 or z.getinfo(members[0]).file_size > 50_000_000:
+                      raise ValueError("missing, ambiguous or oversized member")
+                  Path(archive + ".json").write_bytes(z.read(members[0]))
+          PY
+          cd ..
+          python -m collector.p2_financial_residual_triage \
+            --ledger inputs/ledger.json --ledger-sha256 "$(sha256sum inputs/ledger.json | cut -d' ' -f1)" \
+            --diagnostic inputs/duplicate.json "$(sha256sum inputs/duplicate.json | cut -d' ' -f1)" \
+            --diagnostic inputs/heading.json "$(sha256sum inputs/heading.json | cut -d' ' -f1)" \
+            --diagnostic inputs/revenue.json "$(sha256sum inputs/revenue.json | cut -d' ' -f1)" \
+            --out residual-triage.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r = json.loads(Path("residual-triage.json").read_text())
+          assert r["counts"] == dict(missing_original=75, unattempted=0, parse_pending=139, review=0, values=2980)
+          assert len(r["records"]) == len({x["code"] for x in r["records"]}) == sum(r["action_counts"].values()) == 139
+          assert r["trade_gate"] == "BLOCKED" and r["orders"] == r["executable_candidates"] == []
+          assert r["historical_PIT_verified"] is False
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-residual-triage
+          path: residual-triage.json
+          if-no-files-found: error
