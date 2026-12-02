@@ -15,7 +15,7 @@ def duplicate_context(t):
     found=[]
     for i,line in enumerate(lines):
         s=re.sub(r"\s+","",line)
-        if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.]?)?合并(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)",s):
+        if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.]?)?(?:合并|母公司|公司)(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)",s):
             found.append(dict(line=i+1,heading=s,before=[x[:240] for x in lines[max(0,i-12):i]],after=[x[:240] for x in lines[i+1:i+12]]))
     return found[:20]
 
