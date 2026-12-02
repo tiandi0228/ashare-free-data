@@ -34,6 +34,19 @@ def extract(text,code):
         # discard subsequent consolidated income/cash flow statements.
         if not any(re.fullmatch(r"(?:[一二三四五六七八九十\d]+[、.]?)?合并(?:年初到报告期末)?(?:利润表|现金流量表)",re.sub(r"\s+","",h)) for h in tail):
             lines=prefix
+    # A management discussion can reuse all three statement titles.
+    # Exclude earlier titles only when their local header explicitly has
+    # both change-rate and change-reason columns and a unique formal
+    # quarterly statement chapter follows.
+    compact_lines=[re.sub(r"\s+","",line) for line in lines]
+    chapter=[i for i,s in enumerate(compact_lines) if re.fullmatch(r"[一二三四五六七八九十]+、季度财务报表",s)]
+    if len(chapter)==1:
+        boundary=chapter[0]
+        title_pattern=r"(?:[一二三四五六七八九十\d]+[、.]?)?合并(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)"
+        earlier=[i for i,s in enumerate(compact_lines[:boundary]) if re.fullmatch(title_pattern,s)]
+        later=[s for s in compact_lines[boundary+1:] if re.fullmatch(title_pattern,s)]
+        if earlier and all(any("变动率" in h and "变动原因" in h and h.startswith("项目") for h in compact_lines[i+1:min(i+12,boundary)]) for i in earlier) and all(any(s.endswith(v) or s.endswith(v.replace("合并","合并年初到报告期末")) for s in later) for v in HEADINGS.values()):
+            lines=lines[boundary+1:]
     for line in lines:
         s=re.sub(r"\s+","",line)
         heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"+(v if k=="balance" else v.replace("合并","合并(?:年初到报告期末)?")),s)),None)
