@@ -11,7 +11,7 @@ def extract(text,code):
     text=unicodedata.normalize("NFKC",text)
     compact=re.sub(r"\s+","",text)
     if code[-6:] not in compact or not any(x in compact for x in ("2026年第三季度报告","2026年三季度报告")):raise ValueError("wrong report identity")
-    lines=text.splitlines();sections={};active=None
+    lines=text.splitlines();sections={};active=None;section_titles={}
     # Only exclude the explicit year-opening adjustment appendix after all
     # three consolidated statements. A matching three-column adjustment
     # header is required; never choose the first of two competing reports.
@@ -107,7 +107,7 @@ def extract(text,code):
                 # section or merge across another statement boundary.
                 if active!=heading or any(x.strip() for x in sections[heading]):
                     raise ValueError("duplicate consolidated section")
-            active=heading;sections[active]=[];continue
+            active=heading;sections[active]=[];section_titles[active]=s;continue
         if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?母公司(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)",s):active=None
         if active:sections[active].append(line)
     if set(sections)!=set(HEADINGS):raise ValueError("missing consolidated section")
@@ -185,7 +185,13 @@ def extract(text,code):
         if key=="revenue" and not hits and len(total_revenue_hits)==1:
             # Require explicit current/prior cumulative year headers.
             h="".join(re.sub(r"\s+","",x) for x in src[:10])
-            if re.search(r"2026年(?:前三季度|1[-—–]9月).*2025年(?:前三季度|1[-—–]9月)",h):
+            explicit_year_pair=re.search(r"2026年(?:前三季度|1[-—–]9月).*2025年(?:前三季度|1[-—–]9月)",h)
+            # Observed Shenzhen format: a cumulative consolidated title
+            # explicitly defines the scope of the two generic amount columns.
+            # Require an exact header line before the revenue row.
+            cumulative_title=bool(re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?合并年初到报告期末利润表",section_titles.get("income","")))
+            generic_pair=any(re.fullmatch(r"项目本期发生额上期发生额",re.sub(r"\s+","",line)) for line in src[:10])
+            if explicit_year_pair or (cumulative_title and generic_pair):
                 hits=total_revenue_hits
         if len(hits)!=1:raise ValueError("ambiguous/missing row "+key)
         return hits[0]
