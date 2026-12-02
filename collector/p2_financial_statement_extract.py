@@ -114,6 +114,25 @@ def extract(text,code):
         # originals. Do not accept quarterly-only or mixed company tables.
         dated=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:\([一二三四五六七八九十]+\))?"+("截至2026年9月30日和2025年12月31日的" if k=="balance" else "2026年1-9月和2025年1-9月的")+v,s)),None)
         if dated:heading=dated
+        # Observed standalone consolidated titles with explicit audit
+        # qualifiers or cumulative periods. Do not accept mixed group/bank
+        # tables, bare titles, continuation pages, or quarterly-only titles.
+        if not heading:
+            for k,v in HEADINGS.items():
+                numbered=r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"
+                if re.fullmatch(numbered+r"(?:未经审计"+v+"|"+v+r"\(未经审计\))",s):
+                    heading=k
+                    break
+                if k=="income" and re.fullmatch(numbered+v+r"\(年初至本季度\)",s):
+                    heading=k
+                    break
+                if k in ("income","cash") and re.fullmatch(numbered+v+r"2026年1[-—–]9月",s):
+                    heading=k
+                    break
+        # Explicit standalone unaudited statements end consolidated scope.
+        if active and re.fullmatch(r"未经审计(?:资产负债表|利润表|现金流量表)",s):
+            active=None
+            continue
         if active and re.fullmatch(r"(?:\([一二三四五六七八九十]+\))?(?:截至2026年9月30日和2025年12月31日的|2026年1-9月和2025年1-9月的)母公司(?:资产负债表|利润表|现金流量表)",s):
             active=None
             continue
