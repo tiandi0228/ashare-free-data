@@ -44,6 +44,19 @@ class FourPeriodTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "row net_profit"):
             extract(report(self.HEADER, profit="四、净利润  1,000  900  (3,000)  2,700"), "sz.000001")
 
+    def test_observed_closing_quote_profit_label(self):
+        for label in ("五、净利润(净亏损以”-”号填列)",
+                      "五、净利润(净亏损以“-”号填列)"):
+            with self.subTest(label=label):
+                values = extract(report(self.HEADER, profit=label+"  1,000  900  3,000  2,700"), "sz.000001")
+                self.assertEqual(values["net_profit"], "3000000000.00")
+                self.assertEqual(values["prior_net_profit"], "2700000000.00")
+
+    def test_duplicate_consolidated_profit_is_rejected(self):
+        profit = "五、净利润(净亏损以”-”号填列)  1,000  900  3,000  2,700"
+        with self.assertRaisesRegex(ValueError, "row net_profit"):
+            extract(report(self.HEADER, profit=profit+"\n"+profit), "sz.000001")
+
 
 if __name__ == "__main__":
     unittest.main()
