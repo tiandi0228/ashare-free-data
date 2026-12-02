@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'collector/p2_financial_revenue_original_context.py'
+      - 'collector/p2_financial_statement_extract.py'
+      - 'tests/test_p2_financial_four_period.py'
       - '.github/workflows/p2-financial-revenue-original-context.yml'
 permissions:
   contents: read
@@ -16,6 +18,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Run four-period regression tests
+        run: python -m unittest discover -s tests -p test_p2_financial_four_period.py -v
       - name: Verify original statement context
         env:
           GH_TOKEN: ${{ github.token }}
