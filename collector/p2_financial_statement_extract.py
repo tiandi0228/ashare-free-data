@@ -232,7 +232,28 @@ def extract(text,code):
             # Require an exact header line before the revenue row.
             cumulative_title=bool(re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?合并年初到报告期末利润表",section_titles.get("income","")))
             generic_pair=any(re.fullmatch(r"项目本期发生额上期发生额",re.sub(r"\s+","",line)) for line in src[:10])
-            if explicit_year_pair or (cumulative_title and generic_pair):
+            # The pinned Shaanxi trust Q3 original uses a generic pair.
+            # Verify the unique summary row against the consolidated total
+            # and its year-on-year change, not the quarterly amount.
+            summary_verified=False
+            if code=="sz.000563" and generic_pair and scale==Decimal(1):
+                summary_lines=[re.sub(r"\s+","",x) for x in text.splitlines()[:150] if x.strip()]
+                summary_header=["本报告期比上年同年初至报告期末比",
+                                "本报告期年初至报告期末",
+                                "期增减上年同期增减"]
+                summary_rows=[]
+                for j in range(3,len(summary_lines)):
+                    if summary_lines[j-3:j]!=summary_header:continue
+                    m=re.fullmatch(r"营业收入\(元\)([-\d,]+\.\d{2})([-\d]+\.\d{2})%([-\d,]+\.\d{2})([-\d]+\.\d{2})%",summary_lines[j])
+                    if m:summary_rows.append(m.groups())
+                if len(summary_rows)==1:
+                    _,_,cumulative,rate=summary_rows[0]
+                    current,prior=map(Decimal,total_revenue_hits[0])
+                    if prior>0:
+                        delta=(current/prior-1)*100
+                        summary_verified=(current==Decimal(cumulative.replace(",",""))
+                                          and delta.quantize(Decimal("0.01"))==Decimal(rate))
+            if explicit_year_pair or (cumulative_title and generic_pair) or summary_verified:
                 hits=total_revenue_hits
         if len(hits)!=1:raise ValueError("ambiguous/missing row "+key)
         return hits[0]
