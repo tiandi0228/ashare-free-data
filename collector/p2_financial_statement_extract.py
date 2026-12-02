@@ -92,16 +92,21 @@ def extract(text,code):
         lines=[line for i,line in enumerate(lines) if i not in skip]
     for i,line in enumerate(lines):
         s=re.sub(r"\s+","",line)
-        # Pinned Ping An Bank original labels its separate income table
-        # simply "利润表". Require issuer, exact date, currency unit and
-        # four-period header together; a bare title alone is insufficient.
-        if active=="income" and s=="利润表" and code=="sz.000001":
+        # Pinned Ping An Bank original labels separate statements without
+        # a parent-company prefix. Require the observed issuer, date,
+        # currency and exact period columns, not the bare title alone.
+        separate={
+            "balance":("资产负债表","2026年9月30日",r"资产2026年9月30日2025年12月31日"),
+            "income":("利润表","2026年1-9月",r"项目2026年7[-—–]9月2025年7[-—–]9月2026年1[-—–]9月2025年1[-—–]9月"),
+            "cash":("现金流量表","2026年1-9月",r"项目2026年1[-—–]9月2025年1[-—–]9月"),
+        }.get(active)
+        if code=="sz.000001" and separate and s==separate[0]:
             before=[re.sub(r"\s+","",x) for x in lines[max(0,i-3):i] if x.strip()]
             after=[re.sub(r"\s+","",x) for x in lines[i+1:i+7] if x.strip()]
             if (before and before[-1]=="平安银行股份有限公司"
-                and len(after)>=3 and after[0]=="2026年1-9月"
+                and len(after)>=3 and after[0]==separate[1]
                 and after[1] in ("货币单位:人民币百万元","货币单位：人民币百万元")
-                and re.fullmatch(r"项目2026年7[-—–]9月2025年7[-—–]9月2026年1[-—–]9月2025年1[-—–]9月",after[2])):
+                and re.fullmatch(separate[2],after[2])):
                 active=None
                 continue
         heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"+(v if k=="balance" else v.replace("合并","合并(?:年初到报告期末)?")),s)),None)
