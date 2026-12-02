@@ -21,7 +21,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
-          python -m unittest collector.p2_financial_duplicate_heading_test collector.p2_financial_profit_layout_test collector.p2_financial_split_profit_test
+          python -m unittest collector.p2_financial_duplicate_heading_test collector.p2_financial_profit_layout_test collector.p2_financial_split_profit_test collector.p2_financial_dated_heading_test
           gh api repos/${{ github.repository }}/actions/artifacts/15470939078/zip > baseline.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15455331686/zip > archive1.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15455177241/zip > archive2.zip
