@@ -125,6 +125,20 @@ def extract(text,code):
             re.fullmatch(r"(?:项目)?2026年7[-—–]9月2025年7[-—–]9月2026年1[-—–]9月2025年1[-—–]9月",
                          re.sub(r"\s+","",line))
             for line in src[:10])
+        # Exact multi-line Nanjing Bank header, observed in the pinned
+        # Q3 original. The two cumulative columns follow the quarter pair.
+        compact_header=[re.sub(r"\s+","",line) for line in src[:10] if line.strip()]
+        split_header=[
+            "年初至报告期上年年初至报告期",
+            "本期金额上期金额",
+            "项目(7-9月)(7-9月)",
+            "期末金额期末金额",
+            "(1-9月)(1-9月)",
+        ]
+        if section=="income" and any(
+            compact_header[i:i+len(split_header)]==split_header
+            for i in range(len(compact_header)-len(split_header)+1)):
+            four_periods=True
         hits=[]
         total_revenue_hits=[]
         pending=None
