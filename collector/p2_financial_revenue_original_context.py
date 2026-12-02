@@ -69,7 +69,23 @@ def run(baseline,paths,triage):
                 if len(t)>2_000_000:raise ValueError("oversized text")
                 rec.update(heading_context=duplicate_context(t),revenue_context=revenue_context(t))
                 try:rec.update(status="NOW_EXTRACTABLE",values=extract(t,r["code"]))
-                except ValueError as e:rec.update(status="UNRESOLVED",reason=str(e))
+                except ValueError as e:
+                    rec.update(status="UNRESOLVED",reason=str(e))
+                    # Collect only bounded financial row context from the
+                    # same verified originals, without changing extraction.
+                    key=str(e).removeprefix("ambiguous/missing row ")
+                    pattern={"net_profit":r"净利润|净亏损",
+                             "operating_cash_flow":r"经营活动产生的现金流量净额|经营活动.*现金流量净额",
+                             "revenue":r"营业(?:总)?收入"}.get(key)
+                    if pattern:
+                        lines=unicodedata.normalize("NFKC",t).splitlines()
+                        rec["failed_row_context"]=[
+                            dict(line=i+1,row=line[:300],
+                                 before=[x[:300] for x in lines[max(0,i-3):i]],
+                                 after=[x[:300] for x in lines[i+1:i+4]])
+                            for i,line in enumerate(lines)
+                            if re.search(pattern,re.sub(r"\s+","",line))
+                        ][:40]
             except (ValueError,OSError,subprocess.SubprocessError) as e:rec.update(status="TEXT_UNAVAILABLE",reason=str(e)[:200])
             records.append(rec)
     expected=scope
