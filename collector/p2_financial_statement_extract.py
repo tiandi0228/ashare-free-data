@@ -46,6 +46,13 @@ def extract(text,code):
                 s="".join(parts)
                 if len(s)>=160 or not re.search(labels,s):continue
                 if re.search(rates,s) and (re.search(reasons,s) or "变动金额" in s):return True
+                # Observed percentage-only comparative tables. Require the
+                # exact period pair plus explicit comparative column.
+                if width==3:
+                    p0,p1,p2=parts
+                    if p1.startswith("项目") and ((p0=="本报告期比期初增减" and p2=="(%)" and p1=="项目2026年9月30日2026年1月1日") or (p0=="本报告期比上年同期" and p2=="增减(%)" and p1=="项目2026年1-9月2025年1-9月")):return True
+                    if p0=="本报告期末比" and p2=="上年度末增减" and p1 in ("科目2026年9月30日2025年12月31日说明","科目2026年1-9月2025年1-9月说明"):return True
+
                 # Exact split change-rate header, with explicit amount and reason.
                 if width==3 and parts[0]=="变动幅" and parts[2]=="度" and "变动金额" in parts[1] and "变动原因" in parts[1]:return True
         return False
