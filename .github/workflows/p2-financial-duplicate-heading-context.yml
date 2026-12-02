@@ -2,6 +2,7 @@ name: P2 financial duplicate heading context (NO TRADES)
 on:
   pull_request:
     paths:
+      - 'collector/p2_financial_statement_extract.py'
       - 'collector/p2_financial_duplicate_heading_context.py'
       - '.github/workflows/p2-financial-duplicate-heading-context.yml'
 permissions:
