@@ -45,7 +45,7 @@ def extract(text,code):
         title_pattern=r"(?:[一二三四五六七八九十\d]+[、.]?)?合并(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)"
         earlier=[i for i,s in enumerate(compact_lines[:boundary]) if re.fullmatch(title_pattern,s)]
         later=[s for s in compact_lines[boundary+1:] if re.fullmatch(title_pattern,s)]
-        if earlier and all(any("变动率" in h and "变动原因" in h and h.startswith("项目") for h in compact_lines[i+1:min(i+12,boundary)]) for i in earlier) and all(any(s.endswith(v) or s.endswith(v.replace("合并","合并年初到报告期末")) for s in later) for v in HEADINGS.values()):
+        if earlier and all(any("变动率" in h and "变动原因" in h and h.startswith("项目") for h in compact_lines[i+1:min(i+12,earlier[k+1] if k+1<len(earlier) else boundary)]) for k,i in enumerate(earlier)) and all(any(s.endswith(v) or s.endswith(v.replace("合并","合并年初到报告期末")) for s in later) for v in HEADINGS.values()):
             lines=lines[boundary+1:]
     for line in lines:
         s=re.sub(r"\s+","",line)
