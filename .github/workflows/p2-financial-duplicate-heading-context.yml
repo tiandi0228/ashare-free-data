@@ -21,7 +21,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python -m unittest collector.p2_financial_management_synonyms_test collector.p2_financial_chapter_heading_test collector.p2_financial_management_table_test collector.p2_financial_adjustment_appendix_test collector.p2_financial_dated_heading_test collector.p2_financial_duplicate_heading_test collector.p2_financial_split_profit_test collector.p2_financial_profit_layout_test
+          python -m unittest collector.p2_financial_management_multiline_test collector.p2_financial_management_synonyms_test collector.p2_financial_chapter_heading_test collector.p2_financial_management_table_test collector.p2_financial_adjustment_appendix_test collector.p2_financial_dated_heading_test collector.p2_financial_duplicate_heading_test collector.p2_financial_split_profit_test collector.p2_financial_profit_layout_test
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
           gh api repos/${{ github.repository }}/actions/artifacts/15495650829/zip > baseline.zip
           gh api repos/${{ github.repository }}/actions/artifacts/15555079220/zip > triage.zip
