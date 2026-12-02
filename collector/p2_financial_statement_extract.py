@@ -15,6 +15,13 @@ def extract(text,code):
     for line in lines:
         s=re.sub(r"\s+","",line)
         heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"+(v if k=="balance" else v.replace("合并","合并(?:年初到报告期末)?")),s)),None)
+        # Exact dated consolidated headings observed in the 2026 Q3
+        # originals. Do not accept quarterly-only or mixed company tables.
+        dated=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:\([一二三四五六七八九十]+\))?"+("截至2026年9月30日和2025年12月31日的" if k=="balance" else "2026年1-9月和2025年1-9月的")+v,s)),None)
+        if dated:heading=dated
+        if active and re.fullmatch(r"(?:\([一二三四五六七八九十]+\))?(?:截至2026年9月30日和2025年12月31日的|2026年1-9月和2025年1-9月的)母公司(?:资产负债表|利润表|现金流量表)",s):
+            active=None
+            continue
         if heading:
             if heading in sections:
                 # A consecutive duplicate title with only whitespace between
