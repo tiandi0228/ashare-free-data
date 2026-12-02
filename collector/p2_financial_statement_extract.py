@@ -47,6 +47,27 @@ def extract(text,code):
         later=[s for s in compact_lines[boundary+1:] if re.fullmatch(title_pattern,s)]
         if earlier and all(any("变动率" in h and "变动原因" in h and h.startswith("项目") for h in compact_lines[i+1:min(i+12,earlier[k+1] if k+1<len(earlier) else boundary)]) for k,i in enumerate(earlier)) and all(any(s.endswith(v) or s.endswith(v.replace("合并","合并年初到报告期末")) for s in later) for v in HEADINGS.values()):
             lines=lines[boundary+1:]
+    # A numbered section title may precede the actual title with only
+    # the exact report issuer name between them. Infer that name only
+    # from an unambiguous report identity line, never arbitrary prose.
+    issuers=set()
+    for line in text.splitlines():
+        m=re.fullmatch(r"(.{2,80}?(?:股份有限公司|有限责任公司|有限公司))2026年(?:第三季度|三季度)报告",re.sub(r"\s+","",line))
+        if m:issuers.add(m.group(1))
+    if len(issuers)==1:
+        issuer=next(iter(issuers))
+        skip=set()
+        for i,line in enumerate(lines):
+            s=re.sub(r"\s+","",line)
+            m=re.fullmatch(r"\d+[、.](合并(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表))",s)
+            if not m:continue
+            title=m.group(1).replace("年初到报告期末","")
+            for j in range(i+1,min(i+7,len(lines))):
+                if re.sub(r"\s+","",lines[j])!=title:continue
+                between=[re.sub(r"\s+","",x) for x in lines[i+1:j] if x.strip()]
+                if between==[issuer]:skip.add(i)
+                break
+        lines=[line for i,line in enumerate(lines) if i not in skip]
     for line in lines:
         s=re.sub(r"\s+","",line)
         heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"+(v if k=="balance" else v.replace("合并","合并(?:年初到报告期末)?")),s)),None)
