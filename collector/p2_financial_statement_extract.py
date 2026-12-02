@@ -118,6 +118,13 @@ def extract(text,code):
         units=re.findall(r"单位[:：](?:人民币)?(亿元|百万元|万元|千元|百元|元)",header)
         if not units or len(set(units))!=1:raise ValueError("unverified statement unit")
         scale=Decimal({"亿元":100000000,"百万元":1000000,"万元":10000,"千元":1000,"百元":100,"元":1}[units[0]])
+        # Observed bank income statements list quarterly current/prior,
+        # then cumulative current/prior. Require the exact four-period
+        # header, never infer column order from the number of amounts.
+        four_periods = section == "income" and any(
+            re.fullmatch(r"(?:项目)?2026年7[-—–]9月2025年7[-—–]9月2026年1[-—–]9月2025年1[-—–]9月",
+                         re.sub(r"\s+","",line))
+            for line in src[:10])
         hits=[]
         total_revenue_hits=[]
         pending=None
@@ -181,7 +188,10 @@ def extract(text,code):
                 continue
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])
-            if len(vals)==n:hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
+            if four_periods:
+                if len(vals)==4 and not re.search(r"[()]",line[m.start():]):
+                    hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals[2:]])
+            elif len(vals)==n:hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
         if key=="revenue" and not hits and len(total_revenue_hits)==1:
             # Require explicit current/prior cumulative year headers.
             h="".join(re.sub(r"\s+","",x) for x in src[:10])
