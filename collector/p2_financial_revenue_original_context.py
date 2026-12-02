@@ -1,0 +1,81 @@
+"""Offline replay of unresolved expansion and recovery PDFs, without network discovery."""
+import argparse,hashlib,json,subprocess,tempfile,zipfile
+from collections import Counter
+from pathlib import Path
+from contextlib import ExitStack
+from collector.p2_financial_1000_plan import read
+from collector.p2_financial_scale_gap_queue import build
+from collector.p2_financial_pending_layouts import inspect
+from collector.p2_financial_scale_layout_audit import profit_context
+from collector.p2_financial_statement_extract import extract
+import re,unicodedata
+
+def duplicate_context(t):
+    lines=unicodedata.normalize("NFKC",t).splitlines()
+    found=[]
+    for i,line in enumerate(lines):
+        s=re.sub(r"\s+","",line)
+        if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.]?)?合并(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)",s):
+            found.append(dict(line=i+1,heading=s,before=[x[:240] for x in lines[max(0,i-12):i]],after=[x[:240] for x in lines[i+1:i+12]]))
+    return found[:20]
+
+def revenue_context(t):
+    lines=unicodedata.normalize("NFKC",t).splitlines()
+    return [dict(line=i+1,row=line[:300],before=[x[:300] for x in lines[max(0,i-2):i]],after=[x[:300] for x in lines[i+1:i+3]]) for i,line in enumerate(lines) if re.search(r"营业(?:总)?收入",re.sub(r"\s+","",line))][:40]
+
+BASE="5876f43bf32c79c4a9c2ca3d21fcc22af6650fdfef805c1345c72c0b43203c07"
+PINS=("eec36b7bb2f106278cbe72aaea613345be74c54feaad98fca00a9b34ab838e84","0b531607c66cc03aa5fb579ef90f10cc1898dc3f19db3fd77b477e21b79a93ec","e0eb834dad39c5b5a3f3cc774ec0312f98c001851985d305a01c2466334454a9","1f193d66602122c8b764d445ffd3ad1b6446037eb00c815d4f5b4226db43d388","250ba29f28345c35b7867762b76aa0b98d463c0e37ba25a38fbb431a7e2addbb","a36213df5b84ae438e8badab050dc889ceaf796702081a6a40a65702c65263ff","ce119eb20c63560e0c56a83c69dc78b71e4bdbfce2c973f832df07865501e15d","51014531e7d2f1a582d394be9e864190d1c63f9dfb25efd685ed19cb7336ff8e","4396810696ee4788298ce2d4eb1b2db6f9bb8f49f267a3c0642ee9750790d707","f69e7770d173e95d03b8084a2ab295be87172c7b3b27e0b94f6c9f30d2f564c2")
+from collector.p2_financial_full_market_ledger import PINS as EXPANSION
+from collector.p2_financial_2000_ledger import PINS as PRIOR_EXPANSION
+from collector.p2_financial_full_market_recovery_ledger import PINS as FIRST_RETRY
+from collector.p2_financial_full_market_second_ledger import PINS as SECOND_RETRY
+from collector.p2_financial_full_market_third_ledger import PINS as THIRD_RETRY
+PINS=tuple(p for p,_ in EXPANSION+PRIOR_EXPANSION+FIRST_RETRY+SECOND_RETRY+THIRD_RETRY)
+from collector.p2_financial_full_market_early_layout_audit import PINS as EARLY
+PINS=PINS+EARLY
+TRIAGE="68a900f532c8fcfa4ed85e32923ca48ef000bb66848c9ea80172ae05f820623b"
+def run(baseline,paths,triage):
+    ledger,q=read(baseline,BASE,["ledger.json","queue.json"])
+    if build(ledger)!=q:raise ValueError("wrong queue")
+    if build(ledger)["counts"]!=dict(missing_original=75,unattempted=0,parse_pending=141,review=0,values=2978):raise ValueError("wrong baseline")
+    if len(paths)!=len(PINS):raise ValueError("archive count mismatch")
+    d,=read(triage,TRIAGE,["p2-financial-revenue-layout-triage.json"])
+    scope={x["code"] for x in d["records"] if x["reason"]=="ambiguous/missing row revenue"}
+    if len(scope)!=58:raise ValueError("wrong revenue scope")
+    records=[]
+    with ExitStack() as stack:
+        archives={}
+        for path,pin in zip(paths,PINS):
+            if hashlib.sha256(path.read_bytes()).hexdigest()!=pin:raise ValueError("archive digest mismatch")
+            z=stack.enter_context(zipfile.ZipFile(path))
+            if len(z.namelist())!=len(set(z.namelist())):raise ValueError("duplicate members")
+            archives[pin]=z
+        tmp=Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        for r in ledger["records"]:
+            if r["code"] not in scope:continue
+            if r["status"]!="PDF_ONLY":raise ValueError("wrong pending status")
+            if len(r["versions"])!=1:raise ValueError("unexpected version count")
+            v=r["versions"][0]
+            source=next((s for s in v["sources"] if s.endswith(".pdf") and s.split(":",1)[0] in archives),None)
+            if source is None:raise ValueError("missing original")
+            pin,name=source.split(":",1);z=archives[pin]
+            if z.getinfo(name).file_size>8_000_000:raise ValueError("oversized PDF")
+            raw=z.read(name)
+            if not raw.startswith(b"%PDF-") or hashlib.sha256(raw).hexdigest()!=v["source_sha256"]:raise ValueError("original digest mismatch")
+            pdf=tmp/"original.pdf";pdf.write_bytes(raw)
+            rec=dict(code=r["code"],announcement_id=v["announcement_id"],source=source,source_sha256=v["source_sha256"])
+            try:
+                t=subprocess.run(["pdftotext","-layout",str(pdf),"-"],capture_output=True,check=True,timeout=30).stdout.decode("utf-8")
+                if len(t)>2_000_000:raise ValueError("oversized text")
+                rec.update(heading_context=duplicate_context(t),revenue_context=revenue_context(t))
+                try:rec.update(status="NOW_EXTRACTABLE",values=extract(t,r["code"]))
+                except ValueError as e:rec.update(status="UNRESOLVED",reason=str(e))
+            except (ValueError,OSError,subprocess.SubprocessError) as e:rec.update(status="TEXT_UNAVAILABLE",reason=str(e)[:200])
+            records.append(rec)
+    expected=scope
+    if not expected or {r["code"] for r in records}!=expected or len(records)!=len(expected):raise ValueError("incomplete new gap coverage")
+    return dict(asof=ledger["asof"],requested=len(expected),counts=dict(Counter(r["status"] for r in records)),reasons=dict(Counter(r.get("reason","none") for r in records)),records=records,baseline_sha256=BASE,historical_PIT_verified=False,officially_certified=0,trade_gate="BLOCKED",orders=[],executable_candidates=[])
+if __name__=="__main__":
+    p=argparse.ArgumentParser();p.add_argument("--baseline",type=Path,required=True);p.add_argument("--archives",nargs=len(PINS),type=Path,required=True);p.add_argument("--triage",type=Path,required=True);p.add_argument("--out",type=Path,required=True);a=p.parse_args()
+    r=run(a.baseline,a.archives,a.triage);a.out.write_text(json.dumps(r,indent=2,ensure_ascii=False));print("P2_REVENUE_ORIGINAL_CONTEXT:",json.dumps({k:v for k,v in r.items() if k!="records"}))
+    for x in r["records"]:print("P2_REVENUE_ORIGINAL_SAMPLE:",json.dumps(x,ensure_ascii=False))
