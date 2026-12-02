@@ -4,8 +4,8 @@ from decimal import Decimal
 NUM=re.compile(r"(?<![\w.,])[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?(?![\d.,])")
 LABELS={"revenue":("营业收入","其中:营业收入","其中：营业收入"),"net_profit":("五、净利润","四、净利润","三、净利润","净利润"),"operating_cash_flow":("经营活动产生的现金流量净额",),"assets":("资产总计",),"liabilities":("负债合计",)}
 # Match the complete accounting label, including only the known explanatory suffix.
-PROFIT_LABEL=re.compile(r"""净利润(?:\((?:净亏损|亏损)以?[“"‘']?[-−][”"’']?(?:号填列|列示)\))?""")
-PROFIT_PREFIXES=tuple("净利润("+loss+"以"+q1+dash+q2+"号填列)" for loss in ("净亏损","亏损") for q1,q2 in (("",""),("“","”"),('"','"'),("‘","’"),("'","'")) for dash in ("-","−"))
+PROFIT_LABEL=re.compile(r"""净利润(?:\((?:净亏损|亏损)以?[“”"‘’']?[-−][”"’']?(?:号填列|列示)\))?""")
+PROFIT_PREFIXES=tuple("净利润("+loss+"以"+q1+dash+q2+"号填列)" for loss in ("净亏损","亏损") for q1,q2 in (("",""),("“","”"),("”","”"),('"','"'),("‘","’"),("'","'")) for dash in ("-","−"))
 HEADINGS={"balance":"合并资产负债表","income":"合并利润表","cash":"合并现金流量表"}
 def extract(text,code):
     text=unicodedata.normalize("NFKC",text)
