@@ -34,6 +34,16 @@ def extract(text,code):
         # discard subsequent consolidated income/cash flow statements.
         if not any(re.fullmatch(r"(?:[一二三四五六七八九十\d]+[、.]?)?合并(?:年初到报告期末)?(?:利润表|现金流量表)",re.sub(r"\s+","",h)) for h in tail):
             lines=prefix
+    def analysis_header(header_lines):
+        # Accept observed synonymous column names, only in one header
+        # or two adjacent lines. Do not borrow evidence from data rows.
+        rates=r"(?:变动率|变动比率|变动比例|变动幅度|增减幅度|波动比例|增减率|变化率|同比增减)"
+        reasons=r"(?:主要变动原因说明|变动原因说明|变动原因|主要原因|变动说明|原因分析)"
+        for i,h in enumerate(header_lines):
+            for s in (h,h+header_lines[i+1] if i+1<len(header_lines) else h):
+                if re.search(r"(?:报表项目|科目名称|主要财务指标|项目|科目)",s) and re.search(rates,s) and re.search(reasons,s) and not re.search(r"\d[,.]\d{2}|\d%",s) and len(s)<160:
+                    return True
+        return False
     # A management discussion can reuse all three statement titles.
     # Exclude earlier titles only when their local header explicitly has
     # both change-rate and change-reason columns and a unique formal
@@ -42,10 +52,10 @@ def extract(text,code):
     chapter=[i for i,s in enumerate(compact_lines) if re.fullmatch(r"[一二三四五六七八九十]+、季度财务报表",s)]
     if len(chapter)==1:
         boundary=chapter[0]
-        title_pattern=r"(?:[一二三四五六七八九十\d]+[、.]?)?合并(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)"
+        title_pattern=r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.]?)?合并(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)"
         earlier=[i for i,s in enumerate(compact_lines[:boundary]) if re.fullmatch(title_pattern,s)]
         later=[s for s in compact_lines[boundary+1:] if re.fullmatch(title_pattern,s)]
-        if earlier and all(any("变动率" in h and "变动原因" in h and h.startswith("项目") for h in compact_lines[i+1:min(i+12,earlier[k+1] if k+1<len(earlier) else boundary)]) for k,i in enumerate(earlier)) and all(any(s.endswith(v) or s.endswith(v.replace("合并","合并年初到报告期末")) for s in later) for v in HEADINGS.values()):
+        if earlier and all(analysis_header(compact_lines[i+1:min(i+12,earlier[k+1] if k+1<len(earlier) else boundary)]) for k,i in enumerate(earlier)) and all(any(s.endswith(v) or s.endswith(v.replace("合并","合并年初到报告期末")) for s in later) for v in HEADINGS.values()):
             lines=lines[boundary+1:]
     # A numbered section title may precede the actual title with only
     # the exact report issuer name between them. Infer that name only
