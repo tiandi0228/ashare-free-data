@@ -119,6 +119,7 @@ def extract(text,code):
         if not units or len(set(units))!=1:raise ValueError("unverified statement unit")
         scale=Decimal({"亿元":100000000,"百万元":1000000,"万元":10000,"千元":1000,"百元":100,"元":1}[units[0]])
         hits=[]
+        total_revenue_hits=[]
         pending=None
         for i,line in enumerate(src):
             # A wrapped ownership sub-row is not consolidated net profit.
@@ -170,9 +171,22 @@ def extract(text,code):
             label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
             if key=="net_profit":
                 label="净利润" if PROFIT_LABEL.fullmatch(label) else label
+            # Fallback for financial-sector statements that disclose only
+            # an explicit operating revenue total. Never override a unique
+            # ordinary revenue row or choose among competing totals.
+            if key=="revenue" and label=="营业总收入":
+                vals=NUM.findall(line[m.start():])
+                if len(vals)==n:
+                    total_revenue_hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
+                continue
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])
             if len(vals)==n:hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
+        if key=="revenue" and not hits and len(total_revenue_hits)==1:
+            # Require explicit current/prior cumulative year headers.
+            h="".join(re.sub(r"\s+","",x) for x in src[:10])
+            if re.search(r"2026年(?:前三季度|1[-—–]9月).*2025年(?:前三季度|1[-—–]9月)",h):
+                hits=total_revenue_hits
         if len(hits)!=1:raise ValueError("ambiguous/missing row "+key)
         return hits[0]
     rev=row("income","revenue",2);profit=row("income","net_profit",2);cash=row("cash","operating_cash_flow",2);assets=row("balance","assets",2);debt=row("balance","liabilities",2)
