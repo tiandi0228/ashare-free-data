@@ -70,6 +70,15 @@ def run(baseline,paths):
                 try:rec.update(status="NOW_EXTRACTABLE",values=extract(t,r["code"]))
                 except ValueError as e:
                     rec.update(status="UNRESOLVED",reason=str(e))
+                    if str(e) in ("missing consolidated section","wrong report identity","duplicate consolidated section","unverified statement unit"):
+                        lines=unicodedata.normalize("NFKC",t).splitlines()
+                        rec["identity_context"]=[x[:240] for x in lines[:35] if x.strip()]
+                        rec["statement_title_candidates"]=[
+                            dict(line=i+1,title=line[:240],after=[x[:240] for x in lines[i+1:i+7]])
+                            for i,line in enumerate(lines)
+                            if len(re.sub(r"\s+","",line))<=65 and re.search(r"资产负债表|利润表|现金流量表|损益表",re.sub(r"\s+","",line))
+                        ][:60]
+
                     # Collect only bounded financial row context from the
                     # same verified originals, without changing extraction.
                     key=str(e).removeprefix("ambiguous/missing row ")
