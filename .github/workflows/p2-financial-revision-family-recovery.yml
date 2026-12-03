@@ -1,0 +1,35 @@
+name: P2 financial revision family recovery (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_revision_family_recovery.py'
+      - '.github/workflows/p2-financial-revision-family-recovery.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Capture original and revised reports separately
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15680263869/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15678119393/zip > audit.zip
+          python -m collector.p2_financial_revision_family_recovery --baseline baseline.zip --audit audit.zip --batch-index ${{ matrix.batch }} --out recovered
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-revision-family-recovery-${{ matrix.batch }}
+          path: recovered/
+          if-no-files-found: error
