@@ -14,7 +14,7 @@ def candidate(row):
     if (u.scheme!="https" or u.netloc!="static.cninfo.com.cn" or
         u.query or u.fragment or not row.get("host_matches") or not row.get("raw_path_matches")):
         return None
-    m=re.fullmatch(r"/finalpage/(\d{4}-\d{2}-\d{2})/"+ident+r"\.PDF",u.path)
+    m=re.fullmatch(r"/finalpage/(\d{4}-\d{2}-\d{2})/"+ident+r"\.(?:PDF|pdf)",u.path)
     if not m or row["raw_path"]!=u.path[1:]:return None
     try:
         source_day=date.fromisoformat(m[1])
@@ -24,7 +24,7 @@ def candidate(row):
         return None
     if abs((source_day-index_day).days)>1:return None
     title=re.sub(r"\s+","",row["title"])
-    if not re.fullmatch(r".*2026年?第三季度报告",title) or any(x in title for x in ("摘要","英文","修订","更正","补充","提示","说明","取消")):
+    if not re.fullmatch(r".*2026年?(?:第三季度|三季度)报告",title) or any(x in title for x in ("摘要","英文","修订","更正","补充","提示","说明","取消")):
         return None
     return dict(announcement_id=ident,url=row["url"],source_date=source_day.isoformat(),index_date=index_day.isoformat(),title=title,requires_pdf_identity_and_year_check=True,eligible_for_trading=False)
 
