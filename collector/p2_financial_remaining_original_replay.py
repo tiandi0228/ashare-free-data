@@ -34,13 +34,16 @@ PINS=tuple(p for p,_ in EXPANSION+PRIOR_EXPANSION+FIRST_RETRY+SECOND_RETRY+THIRD
 from collector.p2_financial_full_market_early_layout_audit import PINS as EARLY
 PINS=PINS+EARLY
 TRIAGE="68a900f532c8fcfa4ed85e32923ca48ef000bb66848c9ea80172ae05f820623b"
-def run(baseline,paths):
-    ledger,q=read(baseline,BASE,["ledger.json","queue.json"])
+def run(baseline,paths,latest=False):
+    pin="2e20978eb690cbc2e65b82f712b90fc5a417ab45ed39abecccba4f8636830444" if latest else BASE
+    ledger,q=read(baseline,pin,["ledger.json","queue.json"])
     if build(ledger)!=q:raise ValueError("wrong queue")
-    if build(ledger)["counts"]!=dict(missing_original=75,unattempted=0,parse_pending=81,review=0,values=3038):raise ValueError("wrong baseline")
+    expected_counts=dict(missing_original=50,unattempted=0,parse_pending=77,review=0,values=3067) if latest else dict(missing_original=75,unattempted=0,parse_pending=81,review=0,values=3038)
+    if build(ledger)["counts"]!=expected_counts:raise ValueError("wrong baseline")
+    baseline_pin=pin
     if len(paths)!=len(PINS):raise ValueError("archive count mismatch")
     scope={c for batch in q["offline_batches"] for c in batch["codes"]}
-    if len(scope)!=81 or scope!={r["code"] for r in ledger["records"] if r["status"]=="PDF_ONLY"}:raise ValueError("wrong remaining scope")
+    if len(scope)!=expected_counts["parse_pending"] or scope!={r["code"] for r in ledger["records"] if r["status"]=="PDF_ONLY"}:raise ValueError("wrong remaining scope")
     records=[]
     with ExitStack() as stack:
         archives={}
@@ -70,7 +73,7 @@ def run(baseline,paths):
                 try:rec.update(status="NOW_EXTRACTABLE",values=extract(t,r["code"]))
                 except ValueError as e:
                     rec.update(status="UNRESOLVED",reason=str(e))
-                    if str(e) in ("missing consolidated section","wrong report identity","duplicate consolidated section","unverified statement unit"):
+                    if str(e) in ("missing consolidated section","wrong report identity","duplicate consolidated section","unverified statement unit","unverified mixed statement columns"):
                         lines=unicodedata.normalize("NFKC",t).splitlines()
                         rec["identity_context"]=[x[:240] for x in lines[:35] if x.strip()]
                         rec["statement_title_candidates"]=[
@@ -99,8 +102,8 @@ def run(baseline,paths):
             records.append(rec)
     expected=scope
     if not expected or {r["code"] for r in records}!=expected or len(records)!=len(expected):raise ValueError("incomplete new gap coverage")
-    return dict(asof=ledger["asof"],requested=len(expected),counts=dict(Counter(r["status"] for r in records)),reasons=dict(Counter(r.get("reason","none") for r in records)),records=records,baseline_sha256=BASE,historical_PIT_verified=False,officially_certified=0,trade_gate="BLOCKED",orders=[],executable_candidates=[])
+    return dict(asof=ledger["asof"],requested=len(expected),counts=dict(Counter(r["status"] for r in records)),reasons=dict(Counter(r.get("reason","none") for r in records)),records=records,baseline_sha256=baseline_pin,historical_PIT_verified=False,officially_certified=0,trade_gate="BLOCKED",orders=[],executable_candidates=[])
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("--baseline",type=Path,required=True);p.add_argument("--archives",nargs=len(PINS),type=Path,required=True);p.add_argument("--out",type=Path,required=True);a=p.parse_args()
-    r=run(a.baseline,a.archives);a.out.write_text(json.dumps(r,indent=2,ensure_ascii=False));print("P2_REMAINING_ORIGINAL_CONTEXT:",json.dumps({k:v for k,v in r.items() if k!="records"}))
+    p=argparse.ArgumentParser();p.add_argument("--baseline",type=Path,required=True);p.add_argument("--archives",nargs=len(PINS),type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--latest",action="store_true");a=p.parse_args()
+    r=run(a.baseline,a.archives,latest=a.latest);a.out.write_text(json.dumps(r,indent=2,ensure_ascii=False));print("P2_REMAINING_ORIGINAL_CONTEXT:",json.dumps({k:v for k,v in r.items() if k!="records"}))
     for x in r["records"]:print("P2_REMAINING_ORIGINAL_SAMPLE:",json.dumps(x,ensure_ascii=False))
