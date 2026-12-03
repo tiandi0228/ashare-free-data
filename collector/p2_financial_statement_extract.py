@@ -114,6 +114,16 @@ def extract(text,code):
         # originals. Do not accept quarterly-only or mixed company tables.
         dated=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:\([一二三四五六七八九十]+\))?"+("截至2026年9月30日和2025年12月31日的" if k=="balance" else "2026年1-9月和2025年1-9月的")+v,s)),None)
         if dated:heading=dated
+        # Explicit mixed group/company titles require a verified four-column
+        # ownership and date header before any values may be extracted.
+        mixed=next((k for k,v in HEADINGS.items() if re.fullmatch(
+            r"合并及(?:银行|公司|母公司)"+v[2:]+r"(?:\(未经审计\))?(?:\(续\))?",s)),None)
+        if mixed:
+            if s.endswith("(续)"):
+                if active!=mixed or mixed not in sections or not section_titles[mixed].startswith("合并及"):
+                    raise ValueError("unverified mixed continuation")
+                continue
+            heading=mixed
         # Observed standalone consolidated titles with explicit audit
         # qualifiers or cumulative periods. Do not accept mixed group/bank
         # tables, bare titles, continuation pages, or quarterly-only titles.
@@ -175,6 +185,17 @@ def extract(text,code):
             compact_header[i:i+len(split_header)]==split_header
             for i in range(len(compact_header)-len(split_header)+1)):
             four_periods=True
+        mixed_layout=section_titles.get(section,"").startswith("合并及")
+        group_pair=False
+        if mixed_layout:
+            # Limit recognition to the observed ownership and period pairs.
+            hs=[re.sub(r"\s+","",x).replace("—","-").replace("–","-") for x in src[:15] if x.strip()]
+            owners=any(re.fullmatch(r"(?:本集团|集团)(?:本银行|本行|本公司|公司|母公司)|合并合并公司公司",x) for x in hs)
+            period=r"2026年9月30日2025年12月31日" if section=="balance" else r"2026年1-9月2025年1-9月"
+            dates=any(re.fullmatch(r"(?:项目|资产)?"+period+period,x) for x in hs)
+            group_pair=owners and dates
+            if not group_pair or four_periods:
+                raise ValueError("unverified mixed statement columns")
         hits=[]
         total_revenue_hits=[]
         pending=None
@@ -197,7 +218,7 @@ def extract(text,code):
                 tail=re.sub(r"\s+","",src[i+2])
                 middle=src[i+1].strip()
                 tokens=list(NUM.finditer(middle))
-                if prefix.startswith("净利润(") and not PROFIT_LABEL.fullmatch(prefix) and PROFIT_LABEL.fullmatch(prefix+tail) and len(tokens)==n and not NUM.sub("",middle).strip() and all(len(middle[a.end():b.start()])>=2 for a,b in zip(tokens,tokens[1:])):
+                if not mixed_layout and prefix.startswith("净利润(") and not PROFIT_LABEL.fullmatch(prefix) and PROFIT_LABEL.fullmatch(prefix+tail) and len(tokens)==n and not NUM.sub("",middle).strip() and all(len(middle[a.end():b.start()])>=2 for a,b in zip(tokens,tokens[1:])):
                     hits.append([format(Decimal(t.group().replace(",","").replace("−","-"))*scale,".2f") for t in tokens])
                     pending=None
                     continue
@@ -233,12 +254,19 @@ def extract(text,code):
             # ordinary revenue row or choose among competing totals.
             if key=="revenue" and label=="营业总收入":
                 vals=NUM.findall(line[m.start():])
+                if group_pair and len(vals)==4 and not re.search(r"[()]",line[m.start():]):
+                    vals=vals[:2]
+                elif mixed_layout:
+                    continue
                 if len(vals)==n:
                     total_revenue_hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
                 continue
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])
-            if four_periods:
+            if group_pair:
+                if len(vals)==4 and not re.search(r"[()]",line[m.start():]):
+                    hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals[:2]])
+            elif four_periods:
                 if len(vals)==4 and not re.search(r"[()]",line[m.start():]):
                     hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals[2:]])
             elif len(vals)==n:hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
