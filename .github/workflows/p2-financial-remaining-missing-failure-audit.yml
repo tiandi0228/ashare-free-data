@@ -1,0 +1,31 @@
+name: P2 financial remaining missing failure audit (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_remaining_missing_failure_audit.py'
+      - '.github/workflows/p2-financial-remaining-missing-failure-audit.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Classify immutable missing report receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/15675800529/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15673923226/zip > retry12.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15675655033/zip > retry34.zip
+          python -m collector.p2_financial_remaining_missing_failure_audit --baseline baseline.zip --archives retry12.zip retry34.zip --out p2-missing-failure-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-missing-failure-audit
+          path: p2-missing-failure-audit.json
+          if-no-files-found: error
