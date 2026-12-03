@@ -4,6 +4,7 @@ on:
     paths:
       - 'collector/p2_sector_rank_contract.py'
       - 'collector/p2_industry_snapshot_probe.py'
+      - 'collector/p2_industry_observation_audit.py'
       - 'collector/p2_industry_interval_import.py'
       - 'tests/test_p2_industry_interval_import.py'
       - 'tests/test_p2_industry_snapshot_probe.py'
@@ -67,6 +68,8 @@ jobs:
         if: ${{ github.event_name != 'workflow_dispatch' || !inputs.observe_industry }}
         run: |
           python -c 'import json; from collector.p2_industry_snapshot_probe import unavailable; json.dump(unavailable({"asof":"2026-11-25"},"live observation not requested",[]),open("p2-industry-probe.json","w"))'
+      - name: Audit observed membership without historical certification
+        run: python -m collector.p2_industry_observation_audit --input sector-input.json --probe p2-industry-probe.json --out p2-industry-observation-audit.json
       - uses: actions/upload-artifact@v4
         if: ${{ always() }}
         with:
@@ -76,6 +79,7 @@ jobs:
             sector-input.json
             p2-market-breadth.json
             p2-industry-probe.json
+            p2-industry-observation-audit.json
             industry-attempt-*.json
             industry-originals/
           if-no-files-found: error
