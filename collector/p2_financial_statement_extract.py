@@ -41,7 +41,7 @@ def extract(text,code):
     def analysis_header(header_lines):
         # Explicit comparative columns, not commentary text or numeric rows.
         rates=r"(?:变动率|变动比率|变动比例|变动幅度|增减幅度|波动比例|增减率|变化率|同比增减)"
-        reasons=r"(?:主要变动原因说明|变动原因说明|变动原因|主要原因|变动说明|原因分析)"
+        reasons=r"(?:主要变动原因说明|变动原因说明|变动原因|主要原因|变动说明|原因分析|原因$)"
         labels=r"(?:报表项目|科目名称|主要财务指标|项目|科目|资产)"
         for i,h in enumerate(header_lines):
             for width in (1,2,3):
@@ -170,6 +170,15 @@ def extract(text,code):
                     raise ValueError("duplicate consolidated section")
             active=heading;sections[active]=[];section_titles[active]=s;continue
         if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?母公司(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)",s):active=None
+        # ICBC non-consolidated statements may have bare titles. Require
+        # the exact CAS-qualified heading and observed issuer immediately
+        # above, plus an explicit reporting period below.
+        if icbc and re.fullmatch(r"(?:资产负债表|利润表|现金流量表)[-–—]按中国会计准则编制(?:\(续\))?",s):
+            before=[re.sub(r"\s+","",x) for x in lines[max(0,i-3):i] if x.strip()]
+            after=[re.sub(r"\s+","",x) for x in lines[i+1:i+5] if x.strip()]
+            if before and before[-1]=="中国工商银行股份有限公司" and after and after[0] in ("2026年9月30日","截至2026年9月30日止九个月期间"):
+                active=None
+                continue
         if active:sections[active].append(line)
     if set(sections)!=set(HEADINGS):raise ValueError("missing consolidated section")
     def row(section,key,n):
