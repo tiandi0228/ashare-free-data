@@ -10,7 +10,11 @@ HEADINGS={"balance":"合并资产负债表","income":"合并利润表","cash":"�
 def extract(text,code):
     text=unicodedata.normalize("NFKC",text)
     compact=re.sub(r"\s+","",text)
-    if code[-6:] not in compact or not any(x in compact for x in ("2026年第三季度报告","2026年三季度报告")):raise ValueError("wrong report identity")
+    # ICBC's pinned A-share cover uses Chinese numeral year, not a
+    # different accounting period. Require the observed cover identity.
+    cover=re.sub(r"\s+","",text[:5000])
+    icbc=code=="sh.601398" and bool(re.search(r"证券代码[:：]601398证券简称[:：]工商银行中国工商银行股份有限公司二〇二六年第三季度报告\(A股\)",cover))
+    if code[-6:] not in compact or not (icbc or any(x in compact for x in ("2026年第三季度报告","2026年三季度报告"))):raise ValueError("wrong report identity")
     lines=text.splitlines();sections={};active=None;section_titles={}
     # Only exclude the explicit year-opening adjustment appendix after all
     # three consolidated statements. A matching three-column adjustment
@@ -110,6 +114,17 @@ def extract(text,code):
                 active=None
                 continue
         heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"+(v if k=="balance" else v.replace("合并","合并(?:年初到报告期末)?")),s)),None)
+        # Exact CAS-qualified ICBC statement headings and continuations.
+        if icbc:
+            qualified=next((k for k,v in HEADINGS.items() if re.fullmatch(v+r"[-–—]按中国会计准则编制(?:\(续\))?",s)),None)
+            if qualified:
+                if s.endswith("(续)"):
+                    if active!=qualified or qualified not in sections:raise ValueError("unverified ICBC continuation")
+                    continue
+                heading=qualified
+            if re.fullmatch(r"(?:本行|银行|母公司)(?:资产负债表|利润表|现金流量表)[-–—]按中国会计准则编制(?:\(续\))?",s):
+                active=None
+                continue
         # Exact dated consolidated headings observed in the 2026 Q3
         # originals. Do not accept quarterly-only or mixed company tables.
         dated=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:\([一二三四五六七八九十]+\))?"+("截至2026年9月30日和2025年12月31日的" if k=="balance" else "2026年1-9月和2025年1-9月的")+v,s)),None)
@@ -209,6 +224,8 @@ def extract(text,code):
                 (["合并合并","2026年2025年2026年2025年","7-9月7-9月1-9月1-9月"],(2,3)),
                 (["本期金额上期金额","项目","7-9月1-9月7-9月1-9月"],(1,3)),
             ]
+            if icbc:
+                patterns.append((["2026年2026年2025年2025年","7至9月1至9月7至9月1至9月"],(1,3)))
             found={pair for header,pair in patterns if any(ph[i:i+len(header)]==header for i in range(len(ph)-len(header)+1))}
             if len(found)>1 or (four_periods and found and found!={(2,3)}):
                 raise ValueError("conflicting income period headers")
@@ -295,7 +312,7 @@ def extract(text,code):
             pending=None
             label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
             if key=="net_profit":
-                label="净利润" if PROFIT_LABEL.fullmatch(label) else label
+                label="净利润" if PROFIT_LABEL.fullmatch(label) or (icbc and label=="本期净利润") else label
             # Fallback for financial-sector statements that disclose only
             # an explicit operating revenue total. Never override a unique
             # ordinary revenue row or choose among competing totals.
