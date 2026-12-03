@@ -76,3 +76,37 @@ class PingAnRevenueTest(unittest.TestCase):
         self.assertEqual(extract(text,"sh.601318")["revenue"],"728134000000.00")
         with self.assertRaisesRegex(ValueError,"row revenue"):
             extract(text.replace("601318","601319"),"sh.601319")
+
+class StatementBoundaryTest(unittest.TestCase):
+    def test_icbc_bare_parent_heading(self):
+        t=report().replace("本行现金流量表–按中国会计准则编制","中国工商银行股份有限公司\n资产负债表–按中国会计准则编制\n2026年9月30日\n资产总计  900,000  800,000")
+        self.assertEqual(extract(t,"sh.601398"),extract(report(),"sh.601398"))
+
+    def test_icbc_unverified_bare_heading_rejected(self):
+        t=report().replace("本行现金流量表–按中国会计准则编制","其他公司\n资产负债表–按中国会计准则编制\n2026年9月30日")
+        with self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+            extract(t,"sh.601398")
+
+    def hunan(self):
+        return "\n".join([
+            "000722 2026年第三季度报告",
+            "2、合并资产负债表","单位:元","项目 期末余额 期初余额 变动比例 变动原因",
+            "资产总计  100  80  25%  原因",
+            "3、合并年初到报告期末利润表","单位:元","项目 本期发生额 上期发生额 变动比例 原因",
+            "营业收入  90  80  12.50%",
+            "4、合并年初到报告期末现金流量表","单位:元","项目 本期发生额 上期发生额 变动比例 原因",
+            "经营活动产生的现金流量净额  30  20  50%",
+            "四、季度财务报表","(一) 财务报表",
+            "1、合并资产负债表","编制单位:湖南能源集团发展股份有限公司","2026年09月30日","单位:元","项目 期末余额 期初余额",
+            "资产总计  200  180","负债合计  150  140",
+            "2、合并年初到报告期末利润表","单位:元","项目 本期发生额 上期发生额",
+            "一、营业总收入  100  90","其中:营业收入  100  90","净利润  30  20",
+            "3、合并年初到报告期末现金流量表","单位:元","项目 本期发生额 上期发生额",
+            "经营活动产生的现金流量净额  50  40"])
+
+    def test_hunan_explicit_analysis_headers(self):
+        self.assertEqual(extract(self.hunan(),"sz.000722"),dict(revenue="100.00",prior_revenue="90.00",net_profit="30.00",prior_net_profit="20.00",operating_cash_flow="50.00",assets="200.00",liabilities="150.00"))
+
+    def test_hunan_unverified_analysis_header(self):
+        with self.assertRaisesRegex(ValueError,"duplicate consolidated section"):
+            extract(self.hunan().replace("变动比例 原因","本期 上期"),"sz.000722")
