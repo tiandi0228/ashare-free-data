@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'collector/p2_eastmoney_industry_observation.py'
+      - 'tests/test_p2_eastmoney_industry_observation.py'
       - '.github/workflows/p2-eastmoney-industry-observation.yml'
 permissions:
   contents: read
@@ -15,6 +16,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Verify offline observation regressions
+        run: python -m unittest discover -s tests -p test_p2_eastmoney_industry_observation.py -v
       - name: Load frozen issuer universe
         env:
           GH_TOKEN: ${{ github.token }}
