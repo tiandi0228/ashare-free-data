@@ -19,3 +19,12 @@ class SourceRecoveryTest(unittest.TestCase):
         self.assertIsNone(candidate(dict(self.fixture(),title="某公司2026年第三季度报告摘要")))
     def test_reject_publication_claim(self):
         self.assertIsNone(candidate(dict(self.fixture(),publication_flag=True)))
+    def test_lowercase_pdf_and_short_title(self):
+        row=dict(self.fixture(),url="https://static.cninfo.com.cn/finalpage/2026-10-30/123.pdf",raw_path="finalpage/2026-10-30/123.pdf",title="2026年三季度报告")
+        self.assertEqual(candidate(row)["url"],row["url"])
+    def test_case_mismatch_still_rejected(self):
+        row=dict(self.fixture(),url="https://static.cninfo.com.cn/finalpage/2026-10-30/123.pdf")
+        self.assertIsNone(candidate(row))
+    def test_reject_suffix_extra(self):
+        row=dict(self.fixture(),url="https://static.cninfo.com.cn/finalpage/2026-10-30/123.pdf.exe",raw_path="finalpage/2026-10-30/123.pdf.exe")
+        self.assertIsNone(candidate(row))
