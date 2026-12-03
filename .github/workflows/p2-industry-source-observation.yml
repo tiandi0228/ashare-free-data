@@ -1,0 +1,56 @@
+name: P2 one-shot industry source observation (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/p2-industry-source-observation.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Load pinned 3194 issuer universe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/15169345741/zip > frozen.zip
+          echo '29c314f023379729e5308b805a0ecd35188eccbdaeed4046387b7a2e1d35981d  frozen.zip' | sha256sum -c -
+          python -m collector.p2_sector_return_input --artifact frozen.zip --out sector-input.json
+      - name: Observe two date-scoped industry snapshots
+        run: |
+          python -m pip install baostock==0.8.9
+          set -euo pipefail
+          for attempt in 1 2; do
+            root="industry-originals/attempt-$attempt"
+            out="industry-attempt-$attempt.json"
+            if timeout 180 python -m collector.p2_industry_snapshot_probe --input sector-input.json --root "$root" --out "$out"; then
+              if python -c 'import json,sys; r=json.load(open(sys.argv[1])); sys.exit(0 if all(x["status"]=="OBSERVED_UNVERIFIED" for x in r["snapshots"]) else 1)' "$out"; then
+                cp "$out" p2-industry-probe.json
+                break
+              fi
+            else
+              python -c 'import json,sys; from collector.p2_industry_snapshot_probe import unavailable; json.dump(unavailable({"asof":"2026-11-25"},"worker failed or timed out",[{"attempt":int(sys.argv[1])}]),open(sys.argv[2],"w"))' "$attempt" "$out"
+            fi
+            cp "$out" p2-industry-probe.json
+            if [ "$attempt" = 1 ]; then sleep 5; fi
+          done
+      - name: Audit observation without certification
+        run: python -m collector.p2_industry_observation_audit --input sector-input.json --probe p2-industry-probe.json --out p2-industry-observation-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-industry-source-observation
+          path: |
+            p2-industry-observation-audit.json
+            p2-industry-probe.json
+            industry-attempt-*.json
+            industry-originals/
+          if-no-files-found: error
