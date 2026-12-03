@@ -361,6 +361,14 @@ def extract(text,code):
                 if len(vals)==n:
                     total_revenue_hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
                 continue
+            if code=="sh.601166" and key=="operating_cash_flow" and group_pair and label=="经营活动(使用)/产生的现金流量净额(":
+                payload="("+line[m.start():]
+                tok=r"(?:\((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?\)|[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)"
+                match=re.fullmatch(r"\s*("+tok+r")\s{2,}("+tok+r")\s{2,}("+tok+r")\s{2,}("+tok+r")\s*",payload)
+                if match:
+                    vals=[("-"+v[1:-1]) if v.startswith("(") else v for v in match.groups()]
+                    hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals[:2]])
+                continue
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])
             if group_pair:
@@ -413,7 +421,18 @@ def extract(text,code):
                         delta=(current/prior-1)*100
                         summary_verified=(current==Decimal(cumulative.replace(",",""))
                                           and delta.quantize(Decimal("0.01"))==Decimal(rate))
-            if explicit_year_pair or period_pair is not None or four_periods or (cumulative_title and generic_pair) or summary_verified:
+            bank_total_verified=False
+            if code=="sh.601169" and group_pair and scale==Decimal(1000000):
+                ph=[re.sub(r"\s+","",x).replace("—","-").replace("–","-") for x in src[:15] if x.strip()]
+                expected=["本集团本行","2026年2025年2026年2025年","项目","前三季度前三季度前三季度前三季度","(1-9月)(1-9月)(1-9月)(1-9月)"]
+                if any(ph[j:j+len(expected)]==expected for j in range(len(ph)-len(expected)+1)):
+                    current,prior=map(Decimal,total_revenue_hits[0])
+                    matches=[]
+                    for line in text.splitlines()[:150]:
+                        m=re.fullmatch(r"\s*营业收入\s{2,}([\d,]+)\s{2,}([\d,]+)\s{2,}[-\d.]+\s{2,}([\d,]+)\s{2,}([\d,]+)\s{2,}[-\d.]+\s*",line)
+                        if m:matches.append(tuple(Decimal(v.replace(",",""))*scale for v in m.groups()[2:]))
+                    bank_total_verified=matches==[(current,prior)]
+            if explicit_year_pair or period_pair is not None or four_periods or (cumulative_title and generic_pair) or summary_verified or bank_total_verified:
                 hits=total_revenue_hits
         # ICBC repeats consolidated profit in the comprehensive income
         # continuation and cash flow in the reconciliation appendix.
