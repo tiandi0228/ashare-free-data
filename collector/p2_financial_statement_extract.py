@@ -274,6 +274,24 @@ def extract(text,code):
                 bare=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
                 tail=re.sub(r"\s+","",src[i+1])
                 if not PROFIT_LABEL.fullmatch(bare) and PROFIT_LABEL.fullmatch(bare+tail):label=bare+tail
+            # Some originals wrap the final explanatory suffix across a
+            # page break. Require an exact bounded suffix and two complete
+            # amounts on the original row; never infer split amount columns.
+            if key=="net_profit" and not mixed_layout and period_pair is None and not four_periods:
+                bare=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
+                if bare.startswith("净利润(") and not PROFIT_LABEL.fullmatch(bare):
+                    suffixes=[]
+                    for nxt in src[i+1:i+8]:
+                        tail=re.sub(r"\s+","",nxt)
+                        if not tail or re.fullmatch(r"\d+/\d+",tail):
+                            continue
+                        if PROFIT_LABEL.fullmatch(bare+tail):
+                            suffixes.append(tail)
+                        break
+                    payload=line[m.start():]
+                    nums=list(NUM.finditer(payload))
+                    if len(suffixes)==1 and len(nums)==2 and not NUM.sub("",payload).strip() and len(payload[nums[0].end():nums[1].start()])>=2:
+                        label=bare+suffixes[0]
             pending=None
             label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
             if key=="net_profit":
