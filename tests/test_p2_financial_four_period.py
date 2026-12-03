@@ -153,5 +153,33 @@ class SplitIncomeOrderTest(unittest.TestCase):
         self.assertEqual(result["prior_revenue"], "29000000.00")
 
 
+
+class SignedProfitTest(unittest.TestCase):
+    def two_column(self, profit):
+        return report("项目 2026年1-9月 2025年1-9月",
+                      revenue="营业收入  100  90", profit=profit)
+
+    def test_parenthesized_loss(self):
+        for label in ("五、净利润(净亏损以“()”号填列)",
+                      "五、净利润(净亏损以“-”号填列)"):
+            with self.subTest(label=label):
+                result=extract(self.two_column(label+"  (3,945)  (1,924)"), "sz.000001")
+                self.assertEqual(result["net_profit"], "-3945000000.00")
+                self.assertEqual(result["prior_net_profit"], "-1924000000.00")
+
+    def test_long_dash_label(self):
+        result=extract(self.two_column("五、净利润(净亏损以“—”号填列)  17  15"), "sz.000001")
+        self.assertEqual(result["net_profit"], "17000000.00")
+
+    def test_unbalanced_parenthesis_rejected(self):
+        with self.assertRaisesRegex(ValueError, "row net_profit"):
+            extract(self.two_column("五、净利润  (3,945  1,924"), "sz.000001")
+
+    def test_mixed_signs(self):
+        result=extract(self.two_column("五、净利润  (3,945)  1,924"), "sz.000001")
+        self.assertEqual(result["net_profit"], "-3945000000.00")
+        self.assertEqual(result["prior_net_profit"], "1924000000.00")
+
+
 if __name__ == "__main__":
     unittest.main()
