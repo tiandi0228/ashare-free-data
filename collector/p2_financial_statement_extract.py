@@ -247,6 +247,29 @@ def extract(text,code):
             owners=any(re.fullmatch(r"(?:本集团|集团)(?:本银行|本行|本公司|公司|母公司)|合并合并公司公司",x) for x in hs)
             period=r"2026年9月30日2025年12月31日" if section=="balance" else r"2026年1-9月2025年1-9月"
             dates=any(re.fullmatch(r"(?:项目|资产)?"+period+period,x) for x in hs)
+            # Exact split year/date layouts observed in the bank originals.
+            # Match adjacent ownership/year/date rows, not numeric values.
+            years=r"(?:项目)?2026年2025年2026年2025年"
+            balance_dates=r"9月30日12月31日9月30日12月31日"
+            cumulative_dates=r"(?:项目)?(?:1-9月){4}"
+            owner_pattern=r"(?:本集团|集团)(?:本银行|本行)"
+            if code in ("sh.600016","sh.601166","sh.601169","sh.601916","sh.601939","sh.601988"):
+                if code=="sh.601988":owner_pattern=r"中国银行集团中国银行"
+                for j,h in enumerate(hs):
+                    if not re.fullmatch(owner_pattern,h):continue
+                    tail=hs[j+1:j+6]
+                    if section=="balance" and len(tail)>=2 and re.fullmatch(years,tail[0]) and re.fullmatch(balance_dates,tail[1]):
+                        dates=True;owners=True
+                    if section!="balance":
+                        direct=any(re.fullmatch(years,x) and k+1<len(tail) and re.fullmatch(cumulative_dates,tail[k+1]) for k,x in enumerate(tail))
+                        nine_month=r"截至9月30日止(?:9|九)个月(?:期间)?"
+                        reverse=len(tail)>=2 and re.fullmatch(nine_month+nine_month,tail[0]) and re.fullmatch(years,tail[1])
+                        explicit=any(re.fullmatch(r"2026年1-9月|截至2026年9月30日止(?:9|九)个月(?:期间)?",x) for x in hs[:j])
+                        # The title-level period is corroborated by the
+                        # explicit four year columns and group ownership.
+                        scoped=explicit and bool(tail) and re.fullmatch(years,tail[0]) and not any(re.search(r"7[-至]9月|三个月|3个月",x) for x in tail[:2])
+                        if direct or reverse or scoped:
+                            dates=True;owners=True
             group_pair=owners and dates
             if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
