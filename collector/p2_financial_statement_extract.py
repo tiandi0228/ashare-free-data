@@ -198,6 +198,21 @@ def extract(text,code):
             compact_header[i:i+len(split_header)]==split_header
             for i in range(len(compact_header)-len(split_header)+1)):
             four_periods=True
+        # Explicit split four-period headers from verified Q3 originals.
+        # Normalize the period order only, never infer it from amounts.
+        period_pair=None
+        if section=="income":
+            ph=[re.sub(r"\s+","",x).replace("—","-").replace("–","-") for x in src[:15] if x.strip()]
+            patterns=[
+                (["截至9月30日止3个月截至9月30日止9个月","2026年2025年2026年2025年"],(2,3)),
+                (["截至9月30日止截至9月30日止","项目1-9月期间7-9月期间","2026年2025年2026年2025年"],(0,1)),
+                (["合并合并","2026年2025年2026年2025年","7-9月7-9月1-9月1-9月"],(2,3)),
+                (["本期金额上期金额","项目","7-9月1-9月7-9月1-9月"],(1,3)),
+            ]
+            found={pair for header,pair in patterns if any(ph[i:i+len(header)]==header for i in range(len(ph)-len(header)+1))}
+            if len(found)>1 or (four_periods and found and found!={(2,3)}):
+                raise ValueError("conflicting income period headers")
+            if found:period_pair=next(iter(found))
         mixed_layout=section_titles.get(section,"").startswith("合并及")
         group_pair=False
         if mixed_layout:
@@ -207,7 +222,7 @@ def extract(text,code):
             period=r"2026年9月30日2025年12月31日" if section=="balance" else r"2026年1-9月2025年1-9月"
             dates=any(re.fullmatch(r"(?:项目|资产)?"+period+period,x) for x in hs)
             group_pair=owners and dates
-            if not group_pair or four_periods:
+            if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
         hits=[]
         total_revenue_hits=[]
@@ -231,7 +246,7 @@ def extract(text,code):
                 tail=re.sub(r"\s+","",src[i+2])
                 middle=src[i+1].strip()
                 tokens=list(NUM.finditer(middle))
-                if not mixed_layout and prefix.startswith("净利润(") and not PROFIT_LABEL.fullmatch(prefix) and PROFIT_LABEL.fullmatch(prefix+tail) and len(tokens)==n and not NUM.sub("",middle).strip() and all(len(middle[a.end():b.start()])>=2 for a,b in zip(tokens,tokens[1:])):
+                if not mixed_layout and period_pair is None and prefix.startswith("净利润(") and not PROFIT_LABEL.fullmatch(prefix) and PROFIT_LABEL.fullmatch(prefix+tail) and len(tokens)==n and not NUM.sub("",middle).strip() and all(len(middle[a.end():b.start()])>=2 for a,b in zip(tokens,tokens[1:])):
                     hits.append([format(Decimal(t.group().replace(",","").replace("−","-"))*scale,".2f") for t in tokens])
                     pending=None
                     continue
@@ -271,6 +286,10 @@ def extract(text,code):
                     vals=vals[:2]
                 elif mixed_layout:
                     continue
+                elif period_pair is not None or four_periods:
+                    if len(vals)!=4 or re.search(r"[()]",line[m.start():]):continue
+                    pair=period_pair or (2,3)
+                    vals=[vals[j] for j in pair]
                 if len(vals)==n:
                     total_revenue_hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
                 continue
@@ -279,6 +298,9 @@ def extract(text,code):
             if group_pair:
                 if len(vals)==4 and not re.search(r"[()]",line[m.start():]):
                     hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals[:2]])
+            elif period_pair is not None:
+                if len(vals)==4 and not re.search(r"[()]",line[m.start():]):
+                    hits.append([format(Decimal(vals[j].replace(",","").replace("−","-"))*scale,".2f") for j in period_pair])
             elif four_periods:
                 if len(vals)==4 and not re.search(r"[()]",line[m.start():]):
                     hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals[2:]])
@@ -313,7 +335,7 @@ def extract(text,code):
                         delta=(current/prior-1)*100
                         summary_verified=(current==Decimal(cumulative.replace(",",""))
                                           and delta.quantize(Decimal("0.01"))==Decimal(rate))
-            if explicit_year_pair or (cumulative_title and generic_pair) or summary_verified:
+            if explicit_year_pair or period_pair is not None or four_periods or (cumulative_title and generic_pair) or summary_verified:
                 hits=total_revenue_hits
         if len(hits)!=1:raise ValueError("ambiguous/missing row "+key)
         return hits[0]
