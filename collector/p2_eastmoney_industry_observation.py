@@ -2,8 +2,8 @@
 import argparse,hashlib,json,re,time
 from datetime import datetime,timezone
 from pathlib import Path
-from urllib.request import Request,urlopen
-from urllib.parse import urlencode,urlsplit
+from urllib.request import Request,build_opener,HTTPRedirectHandler
+from urllib.parse import urlencode,urlsplit,parse_qs
 from collections import defaultdict
 HOST="https://push2.eastmoney.com/api/qt/clist/get"
 def validate_endpoint(url):
@@ -11,11 +11,19 @@ def validate_endpoint(url):
     # Exact API path and HTTPS provider host only; never accept an
     # arbitrary redirect or HTML landing page as a data source.
     host=p.hostname or ""
-    if p.scheme!="https" or p.username or p.password or p.port not in (None,443) or not re.fullmatch(r"(?:[0-9]{1,3}\.)?push2\.eastmoney\.com",host) or p.path!="/api/qt/clist/get" or p.fragment or not p.query:
+    if p.scheme!="https" or p.username or p.password or p.port not in (None,443) or not (host=="push2delay.eastmoney.com" or re.fullmatch(r"(?:[0-9]{1,3}\.)?push2\.eastmoney\.com",host)) or p.path!="/api/qt/clist/get" or p.fragment or not p.query:
         raise ValueError("unexpected endpoint: "+p.scheme+"://"+host+p.path[:100])
+class IndustryRedirect(HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        validate_endpoint(newurl)
+        before=parse_qs(urlsplit(req.full_url).query)
+        after=parse_qs(urlsplit(newurl).query)
+        if any(after.get(k)!=before.get(k) for k in ("fs","pn","pz","fields")):
+            raise ValueError("redirect changed observation scope")
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
 def fetch(params):
     req=Request(HOST+"?"+urlencode(params),headers={"User-Agent":"Mozilla/5.0","Accept":"application/json"})
-    with urlopen(req,timeout=12) as r:
+    with build_opener(IndustryRedirect()).open(req,timeout=12) as r:
         validate_endpoint(r.geturl())
         raw=r.read(4_000_001)
     if len(raw)>4_000_000:raise ValueError("oversized response")
@@ -77,7 +85,7 @@ def run(inp,root,client=fetch):
         time.sleep(.15)
     unique={c:next(iter(v)) for c,v in members.items() if len(v)==1}
     conflicts={c:sorted(v) for c,v in members.items() if len(v)>1}
-    return dict(asof=inp["asof"],observation_kind="CURRENT_SNAPSHOT_ONLY",observed_at_utc=datetime.now(timezone.utc).isoformat(),universe_count=len(scope),boards_discovered=len(boards),boards_completed=len(completed),observed_unique=len(unique),observed_conflicts=len(conflicts),missing_codes=sorted(scope-set(unique)),records=[dict(code=c,sector=b,sector_name=boards[b],publication_verified=False) for c,b in sorted(unique.items())],conflicts=conflicts,source_files=sources,failures=failures,membership_certified=0,historical_PIT_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[],rankings=[])
+    return dict(asof=inp["asof"],observation_kind="CURRENT_SNAPSHOT_ONLY",potentially_delayed=True,real_time_verified=False,observed_at_utc=datetime.now(timezone.utc).isoformat(),universe_count=len(scope),boards_discovered=len(boards),boards_completed=len(completed),observed_unique=len(unique),observed_conflicts=len(conflicts),missing_codes=sorted(scope-set(unique)),records=[dict(code=c,sector=b,sector_name=boards[b],publication_verified=False) for c,b in sorted(unique.items())],conflicts=conflicts,source_files=sources,failures=failures,membership_certified=0,historical_PIT_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[],rankings=[])
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     for n in ("input","root","out"):p.add_argument("--"+n,type=Path,required=True)
