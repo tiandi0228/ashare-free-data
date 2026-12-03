@@ -4,8 +4,8 @@ from decimal import Decimal
 NUM=re.compile(r"(?<![\w.,])[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?(?![\d.,])")
 LABELS={"revenue":("营业收入","其中:营业收入","其中：营业收入"),"net_profit":("五、净利润","四、净利润","三、净利润","净利润"),"operating_cash_flow":("经营活动产生的现金流量净额","经营活动产生/(使用)的现金流量净额"),"assets":("资产总计",),"liabilities":("负债合计",)}
 # Match the complete accounting label, including only the known explanatory suffix.
-PROFIT_LABEL=re.compile(r"""净利润(?:\((?:净亏损|亏损|损失)以?[“”"‘’']?[-−][”"’']?(?:号填列|列示)\))?""")
-PROFIT_PREFIXES=tuple("净利润("+loss+"以"+q1+dash+q2+"号填列)" for loss in ("净亏损","亏损","损失") for q1,q2 in (("",""),("“","”"),("”","”"),('"','"'),("‘","’"),("'","'")) for dash in ("-","−"))
+PROFIT_LABEL=re.compile(r"""净利润(?:\((?:净亏损|亏损|损失)以?[“”"‘’']?(?:[-−—–]|\(\))[”"’']?(?:号填列|列示)\))?""")
+PROFIT_PREFIXES=tuple("净利润("+loss+"以"+q1+dash+q2+"号填列)" for loss in ("净亏损","亏损","损失") for q1,q2 in (("",""),("“","”"),("”","”"),('"','"'),("‘","’"),("'","'")) for dash in ("-","−","—","–","()"))
 HEADINGS={"balance":"合并资产负债表","income":"合并利润表","cash":"合并现金流量表"}
 def extract(text,code):
     text=unicodedata.normalize("NFKC",text)
@@ -265,6 +265,7 @@ def extract(text,code):
                 pending=label if label in ("营业收入","其中:营业收入","净利润","经营活动产生的现金流量净额","资产总计","负债合计") else None
                 continue
             label=re.sub(r"\s+","",line[:m.start()])
+            if key=="net_profit" and label.endswith("("):label=label[:-1]
             if pending is not None and (not label or (key=="net_profit" and PROFIT_LABEL.fullmatch(pending+label))):label=pending+label
             if key=="net_profit" and pending and not PROFIT_LABEL.fullmatch(label) and label==pending and i+1<len(src):
                 tail=re.sub(r"\s+","",src[i+1])
@@ -304,7 +305,17 @@ def extract(text,code):
             elif four_periods:
                 if len(vals)==4 and not re.search(r"[()]",line[m.start():]):
                     hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals[2:]])
-            elif len(vals)==n:hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
+            elif len(vals)==n:
+                payload=line[m.start():]
+                if key=="net_profit" and line[:m.start()].rstrip().endswith("("):
+                    payload="("+payload
+                if "(" in payload or ")" in payload:
+                    if key!="net_profit":continue
+                    tok=r"(?:\((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?\)|[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)"
+                    match=re.fullmatch(r"\s*("+tok+r")\s{2,}("+tok+r")\s*",payload)
+                    if not match:continue
+                    vals=[("-"+v[1:-1]) if v.startswith("(") else v for v in match.groups()]
+                hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
         if key=="revenue" and not hits and len(total_revenue_hits)==1:
             # Require explicit current/prior cumulative year headers.
             h="".join(re.sub(r"\s+","",x) for x in src[:10])
