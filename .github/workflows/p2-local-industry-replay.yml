@@ -1,0 +1,20 @@
+name: P2 local industry replay (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_local_industry_replay.py'
+      - 'collector/p2_eastmoney_industry_observation.py'
+      - 'tests/test_p2_local_industry_replay.py'
+      - '.github/workflows/p2-local-industry-replay.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run offline local snapshot integrity tests
+        run: python -m unittest discover -s tests -p test_p2_local_industry_replay.py -v

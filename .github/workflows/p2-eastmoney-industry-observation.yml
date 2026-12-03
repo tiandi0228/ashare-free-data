@@ -1,0 +1,40 @@
+name: P2 Eastmoney industry observation (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_eastmoney_industry_observation.py'
+      - 'tests/test_p2_eastmoney_industry_observation.py'
+      - '.github/workflows/p2-eastmoney-industry-observation.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify offline observation regressions
+        run: python -m unittest discover -s tests -p test_p2_eastmoney_industry_observation.py -v
+      - name: Load frozen issuer universe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/15169345741/zip > frozen.zip
+          echo '29c314f023379729e5308b805a0ecd35188eccbdaeed4046387b7a2e1d35981d  frozen.zip' | sha256sum -c -
+          python -m collector.p2_sector_return_input --artifact frozen.zip --out sector-input.json
+      - name: Observe current industry membership only
+        run: |
+          set -euo pipefail
+          timeout 540 python -m collector.p2_eastmoney_industry_observation --input sector-input.json --root originals --out report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: p2-eastmoney-industry-observation
+          path: |
+            report.json
+            originals/
+          if-no-files-found: error

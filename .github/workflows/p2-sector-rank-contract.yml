@@ -1,0 +1,85 @@
+name: P2 sector provenance contract (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_sector_rank_contract.py'
+      - 'collector/p2_industry_snapshot_probe.py'
+      - 'collector/p2_industry_observation_audit.py'
+      - 'collector/p2_industry_interval_import.py'
+      - 'tests/test_p2_industry_interval_import.py'
+      - 'tests/test_p2_industry_snapshot_probe.py'
+      - 'collector/p2_sector_return_input.py'
+      - 'collector/p2_market_breadth.py'
+      - 'tests/test_p2_market_breadth.py'
+      - 'tests/test_p2_sector_return_input.py'
+      - 'tests/test_p2_sector_rank_contract.py'
+      - '.github/workflows/p2-sector-rank-contract.yml'
+  workflow_dispatch:
+    inputs:
+      observe_industry:
+        description: 'Run bounded live BaoStock industry probe'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest tests.test_p2_sector_rank_contract tests.test_p2_sector_return_input tests.test_p2_market_breadth tests.test_p2_industry_interval_import tests.test_p2_industry_snapshot_probe -v
+      - name: Verify frozen universe artifact and demonstrate missing sector evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15169345741/zip > frozen.zip
+          echo '29c314f023379729e5308b805a0ecd35188eccbdaeed4046387b7a2e1d35981d  frozen.zip' | sha256sum -c -
+          python -m collector.p2_sector_return_input --artifact frozen.zip --out sector-input.json
+          python -m collector.p2_sector_rank_contract --input sector-input.json --out p2-sector-contract.json
+      - name: Compute frozen universe market breadth diagnostic
+        run: python -m collector.p2_market_breadth --input sector-input.json --out p2-market-breadth.json
+      - name: Observe two date-scoped industry snapshots
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.observe_industry }}
+        run: |
+          python -m pip install baostock==0.8.9
+          set -euo pipefail
+          for attempt in 1 2; do
+            root="industry-originals/attempt-$attempt"
+            out="industry-attempt-$attempt.json"
+            if timeout 180 python -m collector.p2_industry_snapshot_probe --input sector-input.json --root "$root" --out "$out"; then
+              if python -c 'import json,sys; r=json.load(open(sys.argv[1])); sys.exit(0 if all(x["status"]=="OBSERVED_UNVERIFIED" for x in r["snapshots"]) else 1)' "$out"; then
+                cp "$out" p2-industry-probe.json
+                break
+              fi
+            else
+              python -c 'import json,sys; from collector.p2_industry_snapshot_probe import unavailable; json.dump(unavailable({"asof":"2026-11-25"},"worker failed or timed out",[{"attempt":int(sys.argv[1])}]),open(sys.argv[2],"w"))' "$attempt" "$out"
+            fi
+            cp "$out" p2-industry-probe.json
+            if [ "$attempt" = 1 ]; then sleep 5; fi
+          done
+      - name: Record intentionally skipped provider observation
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.observe_industry }}
+        run: |
+          python -c 'import json; from collector.p2_industry_snapshot_probe import unavailable; json.dump(unavailable({"asof":"2026-11-25"},"live observation not requested",[]),open("p2-industry-probe.json","w"))'
+      - name: Audit observed membership without historical certification
+        run: python -m collector.p2_industry_observation_audit --input sector-input.json --probe p2-industry-probe.json --out p2-industry-observation-audit.json
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: p2-sector-contract
+          path: |
+            p2-sector-contract.json
+            sector-input.json
+            p2-market-breadth.json
+            p2-industry-probe.json
+            p2-industry-observation-audit.json
+            industry-attempt-*.json
+            industry-originals/
+          if-no-files-found: error
