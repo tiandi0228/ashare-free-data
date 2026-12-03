@@ -316,7 +316,7 @@ def extract(text,code):
             # Fallback for financial-sector statements that disclose only
             # an explicit operating revenue total. Never override a unique
             # ordinary revenue row or choose among competing totals.
-            if key=="revenue" and label=="营业总收入":
+            if key=="revenue" and (label=="营业总收入" or (code=="sh.601318" and label=="营业收入合计")):
                 vals=NUM.findall(line[m.start():])
                 if group_pair and len(vals)==4 and not re.search(r"[()]",line[m.start():]):
                     vals=vals[:2]
@@ -383,6 +383,11 @@ def extract(text,code):
                                           and delta.quantize(Decimal("0.01"))==Decimal(rate))
             if explicit_year_pair or period_pair is not None or four_periods or (cumulative_title and generic_pair) or summary_verified:
                 hits=total_revenue_hits
+        # ICBC repeats consolidated profit in the comprehensive income
+        # continuation and cash flow in the reconciliation appendix.
+        # Only identical complete pairs in this verified layout may coalesce.
+        if icbc and key in ("net_profit","operating_cash_flow") and len(hits)==2 and hits[0]==hits[1]:
+            hits=hits[:1]
         if len(hits)!=1:raise ValueError("ambiguous/missing row "+key)
         return hits[0]
     rev=row("income","revenue",2);profit=row("income","net_profit",2);cash=row("cash","operating_cash_flow",2);assets=row("balance","assets",2);debt=row("balance","liabilities",2)
