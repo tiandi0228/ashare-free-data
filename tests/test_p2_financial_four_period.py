@@ -118,5 +118,40 @@ class MixedStatementTest(unittest.TestCase):
             extract(mixed_report(revenue="营业收入  (103,100)  100,668  900,000  800,000"), "sh.601169")
 
 
+
+class SplitIncomeOrderTest(unittest.TestCase):
+    def test_three_explicit_period_orders(self):
+        cases = [
+            ("截至9月30日止3个月 截至9月30日止9个月\n2026年 2025年 2026年 2025年",
+             "10  9  30  29", "1  2  3  4"),
+            ("截至9月30日止 截至9月30日止\n项目 1-9月期间 7-9月期间\n2026年 2025年 2026年 2025年",
+             "30  29  10  9", "3  4  1  2"),
+            ("本期金额 上期金额\n项目\n7-9月 1-9月 7-9月 1-9月",
+             "10  30  9  29", "1  3  2  4"),
+        ]
+        for header, amounts, profits in cases:
+            with self.subTest(header=header):
+                result = extract(report(header, revenue="一、营业收入  "+amounts,
+                                        profit="五、净利润  "+profits), "sz.000001")
+                self.assertEqual(result["revenue"], "30000000.00")
+                self.assertEqual(result["prior_revenue"], "29000000.00")
+                self.assertEqual(result["net_profit"], "3000000.00")
+                self.assertEqual(result["prior_net_profit"], "4000000.00")
+
+    def test_conflicting_split_orders(self):
+        header = ("截至9月30日止3个月 截至9月30日止9个月\n"
+                  "2026年 2025年 2026年 2025年\n"
+                  "本期金额 上期金额\n项目\n7-9月 1-9月 7-9月 1-9月")
+        with self.assertRaisesRegex(ValueError, "conflicting income period headers"):
+            extract(report(header), "sz.000001")
+
+    def test_interleaved_total_revenue_fallback(self):
+        header = "本期金额 上期金额\n项目\n7-9月 1-9月 7-9月 1-9月"
+        result = extract(report(header, revenue="一、营业总收入  10  30  9  29",
+                                profit="五、净利润  1  3  2  4"), "sz.000001")
+        self.assertEqual(result["revenue"], "30000000.00")
+        self.assertEqual(result["prior_revenue"], "29000000.00")
+
+
 if __name__ == "__main__":
     unittest.main()
