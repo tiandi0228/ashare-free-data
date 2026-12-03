@@ -75,3 +75,22 @@ class EndpointValidationTest(unittest.TestCase):
         from collector.p2_eastmoney_industry_observation import validate_endpoint
         for u in ("https://push2.eastmoney.com.evil.example/api/qt/clist/get?pn=1","http://push2.eastmoney.com/api/qt/clist/get?pn=1","https://push2.eastmoney.com/","https://user@push2.eastmoney.com/api/qt/clist/get?pn=1","https://push2.eastmoney.com:444/api/qt/clist/get?pn=1"):
             with self.assertRaisesRegex(ValueError,"unexpected endpoint"):validate_endpoint(u)
+
+class DelayRedirectTest(unittest.TestCase):
+    def test_observed_delay_endpoint(self):
+        from collector.p2_eastmoney_industry_observation import validate_endpoint
+        validate_endpoint("https://push2delay.eastmoney.com/api/qt/clist/get?pn=1")
+        with self.assertRaises(ValueError):
+            validate_endpoint("https://push2delay.eastmoney.com.evil.example/api/qt/clist/get?pn=1")
+    def test_redirect_preserves_scope(self):
+        from collector.p2_eastmoney_industry_observation import IndustryRedirect
+        from urllib.request import Request
+        q="?fs=b%3ABK0001&pn=1&pz=100&fields=f12%2Cf13"
+        req=Request("https://push2.eastmoney.com/api/qt/clist/get"+q)
+        dst="https://push2delay.eastmoney.com/api/qt/clist/get"+q
+        result=IndustryRedirect().redirect_request(req,None,302,"",{},dst)
+        self.assertEqual(result.full_url,dst)
+        with self.assertRaisesRegex(ValueError,"changed observation scope"):
+            IndustryRedirect().redirect_request(req,None,302,"",{},dst.replace("pn=1","pn=2"))
+        with self.assertRaisesRegex(ValueError,"unexpected endpoint"):
+            IndustryRedirect().redirect_request(req,None,302,"",{},dst.replace("push2delay.eastmoney.com","evil.example"))
