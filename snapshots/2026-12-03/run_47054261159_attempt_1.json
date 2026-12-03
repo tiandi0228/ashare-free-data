@@ -1,0 +1,390 @@
+{
+  "phase": "P1_PUBLIC_INTRADAY_RESEARCH_SNAPSHOT",
+  "asof": "2026-12-03T14:59:32.780129+08:00",
+  "provider_type": "UNOFFICIAL_WEB_ENDPOINTS",
+  "trade_gate": "BLOCKED",
+  "orders": [],
+  "executable_candidates": [],
+  "symbols": {
+    "002249": {
+      "quote": {
+        "source": "tencent_unofficial",
+        "code": "002249",
+        "name": "大洋电机",
+        "price": 6.57,
+        "prev_close": 6.62,
+        "volume_lots": 481368,
+        "volume_ratio": 0.55,
+        "quote_time": "2026-12-03T14:59:33+08:00"
+      },
+      "minute": {
+        "source": "eastmoney_unofficial",
+        "rows_today": 241,
+        "last_completed_minute_close": 6.57,
+        "completed_minutes": 239,
+        "last_minute_time": "2026-12-03T15:00:00+08:00",
+        "last_completed_minute_time": "2026-12-03T14:58:00+08:00",
+        "completed_minute_volume_lots": 481369.0,
+        "completed_minute_amount_cny": 316393826.0,
+        "minute_unit": "lots_100_shares",
+        "observed_gaps": [],
+        "expected_minute_coverage": {
+          "convention": "OBSERVED_VENDOR_LABELS_0930_1130_AND_1301_1500",
+          "expected_completed_labels": 239,
+          "covered_expected_completed_labels": 239,
+          "missing_expected_completed_labels": 0,
+          "coverage_ratio_observed": 1.0,
+          "missing_labels": [],
+          "forming_labels": [
+            "2026-12-03T14:59:00+08:00"
+          ],
+          "future_labels": [
+            "2026-12-03T15:00:00+08:00"
+          ],
+          "source_has_future_labels": true,
+          "minute_data_complete_certified": false,
+          "limitations": [
+            "UNOFFICIAL_VENDOR_LABEL_CONVENTION_OBSERVED_FIVE_SYMBOLS_SINGLE_DAY_NOT_INDEPENDENTLY_VERIFIED",
+            "NOT_A_POINT_IN_TIME_COMPLETE_MINUTE_RECORD",
+            "NOT_AN_EXECUTABLE_TRADING_QUOTE"
+          ]
+        },
+        "minute_validation_issues": [
+          "OBSERVED_FUTURE_MINUTE_LABEL"
+        ],
+        "minute_data_complete": false
+      },
+      "checked_at": "2026-12-03T14:59:39.010408+08:00",
+      "cross_source_diagnostic": {
+        "phase": "P1_CROSS_SOURCE_RESEARCH_DIAGNOSTIC",
+        "source_a": "tencent_unofficial_last_price",
+        "source_b": "eastmoney_unofficial_completed_minute_close",
+        "comparison_semantics": "NON_SIMULTANEOUS_QUOTE_VS_MINUTE_CLOSE",
+        "cross_source_price_verified": false,
+        "executable_quote": false,
+        "trade_gate": "BLOCKED",
+        "orders": [],
+        "executable_candidates": [],
+        "status": "NOT_COMPARABLE",
+        "reason": "MINUTE_VALIDATION_ISSUES_PRESENT"
+      },
+      "validation": {
+        "status": "RESEARCH_ONLY",
+        "quote_age_seconds": 6.01,
+        "validation_issues": [
+          "OBSERVED_FUTURE_MINUTE_LABEL",
+          "MINUTE_COMPLETENESS_UNVERIFIED"
+        ],
+        "cross_source_price_verified": false,
+        "executable_quote": false,
+        "trade_gate": "BLOCKED",
+        "orders": [],
+        "executable_candidates": []
+      }
+    },
+    "002696": {
+      "quote": {
+        "source": "tencent_unofficial",
+        "code": "002696",
+        "name": "百洋股份",
+        "price": 6.93,
+        "prev_close": 7.2,
+        "volume_lots": 508573,
+        "volume_ratio": 0.73,
+        "quote_time": "2026-12-03T14:59:33+08:00"
+      },
+      "minute": {
+        "source": "eastmoney_unofficial",
+        "rows_today": 241,
+        "last_completed_minute_close": 6.93,
+        "completed_minutes": 239,
+        "last_minute_time": "2026-12-03T15:00:00+08:00",
+        "last_completed_minute_time": "2026-12-03T14:58:00+08:00",
+        "completed_minute_volume_lots": 508572.0,
+        "completed_minute_amount_cny": 360522103.0,
+        "minute_unit": "lots_100_shares",
+        "observed_gaps": [],
+        "expected_minute_coverage": {
+          "convention": "OBSERVED_VENDOR_LABELS_0930_1130_AND_1301_1500",
+          "expected_completed_labels": 239,
+          "covered_expected_completed_labels": 239,
+          "missing_expected_completed_labels": 0,
+          "coverage_ratio_observed": 1.0,
+          "missing_labels": [],
+          "forming_labels": [
+            "2026-12-03T14:59:00+08:00"
+          ],
+          "future_labels": [
+            "2026-12-03T15:00:00+08:00"
+          ],
+          "source_has_future_labels": true,
+          "minute_data_complete_certified": false,
+          "limitations": [
+            "UNOFFICIAL_VENDOR_LABEL_CONVENTION_OBSERVED_FIVE_SYMBOLS_SINGLE_DAY_NOT_INDEPENDENTLY_VERIFIED",
+            "NOT_A_POINT_IN_TIME_COMPLETE_MINUTE_RECORD",
+            "NOT_AN_EXECUTABLE_TRADING_QUOTE"
+          ]
+        },
+        "minute_validation_issues": [
+          "OBSERVED_FUTURE_MINUTE_LABEL"
+        ],
+        "minute_data_complete": false
+      },
+      "checked_at": "2026-12-03T14:59:42.356251+08:00",
+      "cross_source_diagnostic": {
+        "phase": "P1_CROSS_SOURCE_RESEARCH_DIAGNOSTIC",
+        "source_a": "tencent_unofficial_last_price",
+        "source_b": "eastmoney_unofficial_completed_minute_close",
+        "comparison_semantics": "NON_SIMULTANEOUS_QUOTE_VS_MINUTE_CLOSE",
+        "cross_source_price_verified": false,
+        "executable_quote": false,
+        "trade_gate": "BLOCKED",
+        "orders": [],
+        "executable_candidates": [],
+        "status": "NOT_COMPARABLE",
+        "reason": "MINUTE_VALIDATION_ISSUES_PRESENT"
+      },
+      "validation": {
+        "status": "RESEARCH_ONLY",
+        "quote_age_seconds": 9.36,
+        "validation_issues": [
+          "OBSERVED_FUTURE_MINUTE_LABEL",
+          "MINUTE_COMPLETENESS_UNVERIFIED"
+        ],
+        "cross_source_price_verified": false,
+        "executable_quote": false,
+        "trade_gate": "BLOCKED",
+        "orders": [],
+        "executable_candidates": []
+      }
+    },
+    "301015": {
+      "quote": {
+        "source": "tencent_unofficial",
+        "code": "301015",
+        "name": "百洋制药",
+        "price": 26.37,
+        "prev_close": 26.87,
+        "volume_lots": 79194,
+        "volume_ratio": 0.61,
+        "quote_time": "2026-12-03T14:59:33+08:00"
+      },
+      "minute": {
+        "source": "eastmoney_unofficial",
+        "rows_today": 241,
+        "last_completed_minute_close": 26.37,
+        "completed_minutes": 239,
+        "last_minute_time": "2026-12-03T15:00:00+08:00",
+        "last_completed_minute_time": "2026-12-03T14:58:00+08:00",
+        "completed_minute_volume_lots": 79195.0,
+        "completed_minute_amount_cny": 211630875.0,
+        "minute_unit": "lots_100_shares",
+        "observed_gaps": [],
+        "expected_minute_coverage": {
+          "convention": "OBSERVED_VENDOR_LABELS_0930_1130_AND_1301_1500",
+          "expected_completed_labels": 239,
+          "covered_expected_completed_labels": 239,
+          "missing_expected_completed_labels": 0,
+          "coverage_ratio_observed": 1.0,
+          "missing_labels": [],
+          "forming_labels": [
+            "2026-12-03T14:59:00+08:00"
+          ],
+          "future_labels": [
+            "2026-12-03T15:00:00+08:00"
+          ],
+          "source_has_future_labels": true,
+          "minute_data_complete_certified": false,
+          "limitations": [
+            "UNOFFICIAL_VENDOR_LABEL_CONVENTION_OBSERVED_FIVE_SYMBOLS_SINGLE_DAY_NOT_INDEPENDENTLY_VERIFIED",
+            "NOT_A_POINT_IN_TIME_COMPLETE_MINUTE_RECORD",
+            "NOT_AN_EXECUTABLE_TRADING_QUOTE"
+          ]
+        },
+        "minute_validation_issues": [
+          "OBSERVED_FUTURE_MINUTE_LABEL"
+        ],
+        "minute_data_complete": false
+      },
+      "checked_at": "2026-12-03T14:59:45.524348+08:00",
+      "cross_source_diagnostic": {
+        "phase": "P1_CROSS_SOURCE_RESEARCH_DIAGNOSTIC",
+        "source_a": "tencent_unofficial_last_price",
+        "source_b": "eastmoney_unofficial_completed_minute_close",
+        "comparison_semantics": "NON_SIMULTANEOUS_QUOTE_VS_MINUTE_CLOSE",
+        "cross_source_price_verified": false,
+        "executable_quote": false,
+        "trade_gate": "BLOCKED",
+        "orders": [],
+        "executable_candidates": [],
+        "status": "NOT_COMPARABLE",
+        "reason": "MINUTE_VALIDATION_ISSUES_PRESENT"
+      },
+      "validation": {
+        "status": "RESEARCH_ONLY",
+        "quote_age_seconds": 12.52,
+        "validation_issues": [
+          "OBSERVED_FUTURE_MINUTE_LABEL",
+          "MINUTE_COMPLETENESS_UNVERIFIED"
+        ],
+        "cross_source_price_verified": false,
+        "executable_quote": false,
+        "trade_gate": "BLOCKED",
+        "orders": [],
+        "executable_candidates": []
+      }
+    },
+    "300015": {
+      "quote": {
+        "source": "tencent_unofficial",
+        "code": "300015",
+        "name": "爱尔眼科",
+        "price": 8.55,
+        "prev_close": 8.6,
+        "volume_lots": 450530,
+        "volume_ratio": 0.6,
+        "quote_time": "2026-12-03T14:59:42+08:00"
+      },
+      "minute": {
+        "source": "eastmoney_unofficial",
+        "rows_today": 241,
+        "last_completed_minute_close": 8.55,
+        "completed_minutes": 239,
+        "last_minute_time": "2026-12-03T15:00:00+08:00",
+        "last_completed_minute_time": "2026-12-03T14:58:00+08:00",
+        "completed_minute_volume_lots": 450531.0,
+        "completed_minute_amount_cny": 386273311.0,
+        "minute_unit": "lots_100_shares",
+        "observed_gaps": [],
+        "expected_minute_coverage": {
+          "convention": "OBSERVED_VENDOR_LABELS_0930_1130_AND_1301_1500",
+          "expected_completed_labels": 239,
+          "covered_expected_completed_labels": 239,
+          "missing_expected_completed_labels": 0,
+          "coverage_ratio_observed": 1.0,
+          "missing_labels": [],
+          "forming_labels": [
+            "2026-12-03T14:59:00+08:00"
+          ],
+          "future_labels": [
+            "2026-12-03T15:00:00+08:00"
+          ],
+          "source_has_future_labels": true,
+          "minute_data_complete_certified": false,
+          "limitations": [
+            "UNOFFICIAL_VENDOR_LABEL_CONVENTION_OBSERVED_FIVE_SYMBOLS_SINGLE_DAY_NOT_INDEPENDENTLY_VERIFIED",
+            "NOT_A_POINT_IN_TIME_COMPLETE_MINUTE_RECORD",
+            "NOT_AN_EXECUTABLE_TRADING_QUOTE"
+          ]
+        },
+        "minute_validation_issues": [
+          "OBSERVED_FUTURE_MINUTE_LABEL"
+        ],
+        "minute_data_complete": false
+      },
+      "checked_at": "2026-12-03T14:59:48.945020+08:00",
+      "cross_source_diagnostic": {
+        "phase": "P1_CROSS_SOURCE_RESEARCH_DIAGNOSTIC",
+        "source_a": "tencent_unofficial_last_price",
+        "source_b": "eastmoney_unofficial_completed_minute_close",
+        "comparison_semantics": "NON_SIMULTANEOUS_QUOTE_VS_MINUTE_CLOSE",
+        "cross_source_price_verified": false,
+        "executable_quote": false,
+        "trade_gate": "BLOCKED",
+        "orders": [],
+        "executable_candidates": [],
+        "status": "NOT_COMPARABLE",
+        "reason": "MINUTE_VALIDATION_ISSUES_PRESENT"
+      },
+      "validation": {
+        "status": "RESEARCH_ONLY",
+        "quote_age_seconds": 6.95,
+        "validation_issues": [
+          "OBSERVED_FUTURE_MINUTE_LABEL",
+          "MINUTE_COMPLETENESS_UNVERIFIED"
+        ],
+        "cross_source_price_verified": false,
+        "executable_quote": false,
+        "trade_gate": "BLOCKED",
+        "orders": [],
+        "executable_candidates": []
+      }
+    },
+    "300896": {
+      "quote": {
+        "source": "tencent_unofficial",
+        "code": "300896",
+        "name": "爱美客",
+        "price": 80.47,
+        "prev_close": 81.69,
+        "volume_lots": 22426,
+        "volume_ratio": 0.61,
+        "quote_time": "2026-12-03T14:59:42+08:00"
+      },
+      "minute": {
+        "source": "eastmoney_unofficial",
+        "rows_today": 241,
+        "last_completed_minute_close": 80.47,
+        "completed_minutes": 239,
+        "last_minute_time": "2026-12-03T15:00:00+08:00",
+        "last_completed_minute_time": "2026-12-03T14:58:00+08:00",
+        "completed_minute_volume_lots": 22429.0,
+        "completed_minute_amount_cny": 180893204.0,
+        "minute_unit": "lots_100_shares",
+        "observed_gaps": [],
+        "expected_minute_coverage": {
+          "convention": "OBSERVED_VENDOR_LABELS_0930_1130_AND_1301_1500",
+          "expected_completed_labels": 239,
+          "covered_expected_completed_labels": 239,
+          "missing_expected_completed_labels": 0,
+          "coverage_ratio_observed": 1.0,
+          "missing_labels": [],
+          "forming_labels": [
+            "2026-12-03T14:59:00+08:00"
+          ],
+          "future_labels": [
+            "2026-12-03T15:00:00+08:00"
+          ],
+          "source_has_future_labels": true,
+          "minute_data_complete_certified": false,
+          "limitations": [
+            "UNOFFICIAL_VENDOR_LABEL_CONVENTION_OBSERVED_FIVE_SYMBOLS_SINGLE_DAY_NOT_INDEPENDENTLY_VERIFIED",
+            "NOT_A_POINT_IN_TIME_COMPLETE_MINUTE_RECORD",
+            "NOT_AN_EXECUTABLE_TRADING_QUOTE"
+          ]
+        },
+        "minute_validation_issues": [
+          "OBSERVED_FUTURE_MINUTE_LABEL"
+        ],
+        "minute_data_complete": false
+      },
+      "checked_at": "2026-12-03T14:59:52.075668+08:00",
+      "cross_source_diagnostic": {
+        "phase": "P1_CROSS_SOURCE_RESEARCH_DIAGNOSTIC",
+        "source_a": "tencent_unofficial_last_price",
+        "source_b": "eastmoney_unofficial_completed_minute_close",
+        "comparison_semantics": "NON_SIMULTANEOUS_QUOTE_VS_MINUTE_CLOSE",
+        "cross_source_price_verified": false,
+        "executable_quote": false,
+        "trade_gate": "BLOCKED",
+        "orders": [],
+        "executable_candidates": [],
+        "status": "NOT_COMPARABLE",
+        "reason": "MINUTE_VALIDATION_ISSUES_PRESENT"
+      },
+      "validation": {
+        "status": "RESEARCH_ONLY",
+        "quote_age_seconds": 10.08,
+        "validation_issues": [
+          "OBSERVED_FUTURE_MINUTE_LABEL",
+          "MINUTE_COMPLETENESS_UNVERIFIED"
+        ],
+        "cross_source_price_verified": false,
+        "executable_quote": false,
+        "trade_gate": "BLOCKED",
+        "orders": [],
+        "executable_candidates": []
+      }
+    }
+  }
+}
