@@ -3,13 +3,20 @@ import argparse,hashlib,json,re,time
 from datetime import datetime,timezone
 from pathlib import Path
 from urllib.request import Request,urlopen
-from urllib.parse import urlencode
+from urllib.parse import urlencode,urlsplit
 from collections import defaultdict
 HOST="https://push2.eastmoney.com/api/qt/clist/get"
+def validate_endpoint(url):
+    p=urlsplit(url)
+    # Exact API path and HTTPS provider host only; never accept an
+    # arbitrary redirect or HTML landing page as a data source.
+    host=p.hostname or ""
+    if p.scheme!="https" or p.username or p.password or p.port not in (None,443) or not re.fullmatch(r"(?:[0-9]{1,3}\.)?push2\.eastmoney\.com",host) or p.path!="/api/qt/clist/get" or p.fragment or not p.query:
+        raise ValueError("unexpected endpoint: "+p.scheme+"://"+host+p.path[:100])
 def fetch(params):
     req=Request(HOST+"?"+urlencode(params),headers={"User-Agent":"Mozilla/5.0","Accept":"application/json"})
     with urlopen(req,timeout=12) as r:
-        if not r.geturl().startswith(HOST+"?"):raise ValueError("unexpected endpoint")
+        validate_endpoint(r.geturl())
         raw=r.read(4_000_001)
     if len(raw)>4_000_000:raise ValueError("oversized response")
     return raw
