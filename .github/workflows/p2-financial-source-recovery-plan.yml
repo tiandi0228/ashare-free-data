@@ -1,0 +1,18 @@
+name: P2 financial source recovery plan tests (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_source_recovery_plan.py'
+      - 'tests/test_p2_financial_source_recovery_plan.py'
+      - '.github/workflows/p2-financial-source-recovery-plan.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python -m unittest discover -s tests -p test_p2_financial_source_recovery_plan.py -v
