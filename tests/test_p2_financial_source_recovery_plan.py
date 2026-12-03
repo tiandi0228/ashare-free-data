@@ -1,0 +1,21 @@
+import unittest
+from collector.p2_financial_source_recovery_plan import candidate
+class SourceRecoveryTest(unittest.TestCase):
+    def fixture(self):
+        return dict(kind="reports",announcement_id="123",publication_flag=False,url="https://static.cninfo.com.cn/finalpage/2026-10-30/123.PDF",raw_path="finalpage/2026-10-30/123.PDF",host_matches=True,raw_path_matches=True,index_date="2026-10-31",title="某公司2026年第三季度报告")
+    def test_one_day_date_difference(self):
+        self.assertTrue(candidate(self.fixture())["requires_pdf_identity_and_year_check"])
+    def test_reject_wrong_host(self):
+        self.assertIsNone(candidate(dict(self.fixture(),url="https://example.com/finalpage/2026-10-30/123.PDF")))
+    def test_reject_wrong_id(self):
+        self.assertIsNone(candidate(dict(self.fixture(),announcement_id="124")))
+    def test_reject_revision(self):
+        self.assertIsNone(candidate(dict(self.fixture(),kind="revisions")))
+    def test_reject_wide_date_gap(self):
+        self.assertIsNone(candidate(dict(self.fixture(),index_date="2026-11-03")))
+    def test_reject_unverified_raw_path(self):
+        self.assertIsNone(candidate(dict(self.fixture(),raw_path_matches=False)))
+    def test_reject_summary(self):
+        self.assertIsNone(candidate(dict(self.fixture(),title="某公司2026年第三季度报告摘要")))
+    def test_reject_publication_claim(self):
+        self.assertIsNone(candidate(dict(self.fixture(),publication_flag=True)))
