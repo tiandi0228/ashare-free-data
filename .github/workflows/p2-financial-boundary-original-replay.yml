@@ -1,0 +1,35 @@
+name: P2 financial boundary original replay (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_boundary_original_replay.py'
+      - '.github/workflows/p2-financial-boundary-original-replay.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run regression and original replay
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p test_p2_financial_icbc_layout.py -v
+          python -m unittest discover -s tests -p test_p2_financial_four_period.py -v
+          python -m unittest discover -s tests -p test_p2_financial_source_recovery_plan.py -v
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15689535754/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15679178009/zip > originals.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15681871689/zip > revisions.zip
+          python -m collector.p2_financial_boundary_original_replay --baseline baseline.zip --archives originals.zip revisions.zip --out recovered
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-boundary-original-replay
+          path: recovered/
+          if-no-files-found: error
