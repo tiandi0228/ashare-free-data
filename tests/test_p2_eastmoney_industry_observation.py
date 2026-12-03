@@ -65,3 +65,13 @@ class EastmoneyObservationTest(unittest.TestCase):
     def test_outside_universe(self):
         r=self.execute([response([board()]),response([member("688001"),member("600000")])])
         self.assertEqual(r["observed_unique"],1)
+
+class EndpointValidationTest(unittest.TestCase):
+    def test_exact_provider_endpoint(self):
+        from collector.p2_eastmoney_industry_observation import validate_endpoint
+        for h in ("push2.eastmoney.com","82.push2.eastmoney.com"):
+            validate_endpoint("https://"+h+"/api/qt/clist/get?pn=1")
+    def test_foreign_endpoint_rejected(self):
+        from collector.p2_eastmoney_industry_observation import validate_endpoint
+        for u in ("https://push2.eastmoney.com.evil.example/api/qt/clist/get?pn=1","http://push2.eastmoney.com/api/qt/clist/get?pn=1","https://push2.eastmoney.com/","https://user@push2.eastmoney.com/api/qt/clist/get?pn=1","https://push2.eastmoney.com:444/api/qt/clist/get?pn=1"):
+            with self.assertRaisesRegex(ValueError,"unexpected endpoint"):validate_endpoint(u)
