@@ -162,6 +162,19 @@ def extract(text,code):
         # Explicit statement units only; normalize to CNY without guessing.
         header="".join(re.sub(r"\s+","",x) for x in src[:15])
         units=re.findall(r"单位[:：](?:人民币)?(亿元|百万元|万元|千元|百元|元)",header)
+        # Exact currency declarations observed in the verified originals.
+        # Keep the header scope and reject conflicting declarations.
+        unit_names=r"(亿元|百万元|万元|千元|百元|元)"
+        for line in src[:15]:
+            h=re.sub(r"\s+","",line)
+            units.extend(re.findall(
+                r"\(除(?:特别|另有)注明外,(?:(?:金额单位均?为|货币单位均以|所有金额均以|以)人民币"
+                +unit_names+r"(?:列示)?|金额单位均?为人民币"+unit_names+r")\)",h
+            ))
+        # The alternation above can produce tuple captures; only retain the
+        # explicitly matched denomination, never infer from numeric size.
+        units=[next(x for x in u if x) if isinstance(u,tuple) else u for u in units]
+        units.extend(re.findall(r"单位[:：]\(人民币\)"+unit_names,header))
         if not units or len(set(units))!=1:raise ValueError("unverified statement unit")
         scale=Decimal({"亿元":100000000,"百万元":1000000,"万元":10000,"千元":1000,"百元":100,"元":1}[units[0]])
         # Observed bank income statements list quarterly current/prior,
