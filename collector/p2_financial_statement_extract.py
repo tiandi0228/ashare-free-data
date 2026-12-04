@@ -388,6 +388,15 @@ def extract(text,code):
                 continue
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])
+            if code=="sh.601988" and section=="cash" and key=="operating_cash_flow" and group_pair and mixed_width==4 and mixed_pair==(0,1):
+                # Validate all four signed tokens, including the bank-only
+                # negative value, before selecting the consolidated pair.
+                tok=r"(?:\((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?\)|[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)"
+                match=re.fullmatch(r"\s*("+tok+r")\s{2,}("+tok+r")\s{2,}("+tok+r")\s{2,}("+tok+r")\s*",line[m.start():])
+                if match:
+                    signed=[("-"+v[1:-1]) if v.startswith("(") else v for v in match.groups()]
+                    hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in signed[:2]])
+                continue
             if group_pair:
                 if len(vals)==mixed_width and not re.search(r"[()]",line[m.start():]):
                     hits.append([format(Decimal(vals[j].replace(",","").replace("−","-"))*scale,".2f") for j in mixed_pair])
