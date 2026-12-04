@@ -1,0 +1,30 @@
+{
+  "executable_candidates": [],
+  "full_market_coverage": false,
+  "github_run_attempt": 1,
+  "github_run_id": 47412243573,
+  "historical_PIT_verified": false,
+  "immutable_original_sha256": {
+    "current_tail_report.json": "98edc6373ac8cc23e6974aeee43e08a311edad412ebb7bd8233c0b82a52330fa",
+    "independent_verification.json": "7c01d7247ab3f1400f3912beeebf43ba95468e009722a9bbd245b9353f41aed7",
+    "sh_601100_current.csv": "9ce18e7514aa23e4bb8db5b3e08ce754faa2e05561efd88ed5ee7701bb97442c",
+    "sh_601101_current.csv": "204131428cf00d1fc890598421b4429d8147bc7778b570585253ead6857bf82d",
+    "sh_601106_current.csv": "e02944222190210021960ebb819138865b8b6159dd8625bdd3bb53077c082849",
+    "sh_601107_current.csv": "da010d882802a80dd6bda36b30abc18082ba8336fc601b7bc3b7d058b71ee732",
+    "sh_601108_current.csv": "ae1ebf2f9a53389648a602b34c04a95c388764e637326291a6152c4f3b4afc54",
+    "sh_601111_current.csv": "d97de34308bb9f955dc6a69505631218aa3a367658338e74b9e422db87003c0e",
+    "sh_601112_current.csv": "595ebddfa35ec4684376fbde1598abdd8152577121cc00e3655fe1b4009bf1f2",
+    "sh_601113_current.csv": "8e7f56058d1f3abb02f8f0bddaee3a3e5ac1f2bd86280d111c0438cb8338d3ec"
+  },
+  "non_executable_ma20_crossings": 11,
+  "observation_as_of_day": "2026-12-04",
+  "observed_issuers": 8,
+  "orders": [],
+  "phase": "P4_CURRENT_TAIL_PERMANENT_RESEARCH_RECEIPT",
+  "source_archive_commit": "5c1d96cb086a5bbbd77bac578ee6d41ac7509457",
+  "source_epoch_sha256": "5ba00fbd720fad90c343591cc33e885b824adf182306b893e5b3ed4030bff022",
+  "source_p1_frozen_end": "2026-10-20",
+  "trade_gate": "BLOCKED",
+  "trading_signal_authorized": false,
+  "verified_new_vendor_rows": 264
+}
