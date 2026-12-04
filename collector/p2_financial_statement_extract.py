@@ -287,6 +287,12 @@ def extract(text,code):
                 if any(re.fullmatch(period_header,hs[j]) and j+1<len(hs) and re.fullmatch(ownership,hs[j+1]) for j in range(len(hs))):
                     owners=dates=True
                     mixed_pair=(0,2)
+            # Midea cash-flow header splits the final two month suffixes
+            # across lines. Require the exact observed order and owner row.
+            if code=="sz.000333" and section=="cash":
+                expected=["2026年1-92025年1-9","2026年1-9月2025年1-9月","项目月月","合并合并公司公司"]
+                if any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
+                    owners=dates=True
             group_pair=owners and dates
             if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
