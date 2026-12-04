@@ -241,6 +241,8 @@ def extract(text,code):
             if found:period_pair=next(iter(found))
         mixed_layout=section_titles.get(section,"").startswith("合并及")
         group_pair=False
+        mixed_pair=(0,1)
+        mixed_width=4
         if mixed_layout:
             # Limit recognition to the observed ownership and period pairs.
             hs=[re.sub(r"\s+","",x).replace("—","-").replace("–","-") for x in src[:15] if x.strip()]
@@ -270,6 +272,21 @@ def extract(text,code):
                         scoped=explicit and bool(tail) and re.fullmatch(years,tail[0]) and not any(re.search(r"7[-至]9月|三个月|3个月",x) for x in tail[:2])
                         if direct or reverse or scoped:
                             dates=True;owners=True
+            # Bank of China explicitly lists eight income columns:
+            # group quarter pair, group cumulative pair, then bank pairs.
+            if code=="sh.601988" and section=="income":
+                expected=["中国银行集团中国银行","2026年2025年2026年2025年2026年2025年2026年2025年","7-9月7-9月1-9月1-9月7-9月7-9月1-9月1-9月"]
+                if any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
+                    owners=dates=True
+                    mixed_pair=(2,3)
+                    mixed_width=8
+            # Lanzhou Bank groups ownership within each explicit period.
+            if code=="sz.001227":
+                ownership=r"(?:项目)?本集团本行本集团本行"
+                period_header=r"期末余额上期期末余额" if section=="balance" else r"2026年1-9月2025年1-9月"
+                if any(re.fullmatch(period_header,hs[j]) and j+1<len(hs) and re.fullmatch(ownership,hs[j+1]) for j in range(len(hs))):
+                    owners=dates=True
+                    mixed_pair=(0,2)
             group_pair=owners and dates
             if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
@@ -350,8 +367,8 @@ def extract(text,code):
             # ordinary revenue row or choose among competing totals.
             if key=="revenue" and (label=="营业总收入" or (code=="sh.601318" and label=="营业收入合计")):
                 vals=NUM.findall(line[m.start():])
-                if group_pair and len(vals)==4 and not re.search(r"[()]",line[m.start():]):
-                    vals=vals[:2]
+                if group_pair and len(vals)==mixed_width and not re.search(r"[()]",line[m.start():]):
+                    vals=[vals[j] for j in mixed_pair]
                 elif mixed_layout:
                     continue
                 elif period_pair is not None or four_periods:
@@ -372,8 +389,8 @@ def extract(text,code):
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])
             if group_pair:
-                if len(vals)==4 and not re.search(r"[()]",line[m.start():]):
-                    hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals[:2]])
+                if len(vals)==mixed_width and not re.search(r"[()]",line[m.start():]):
+                    hits.append([format(Decimal(vals[j].replace(",","").replace("−","-"))*scale,".2f") for j in mixed_pair])
             elif period_pair is not None:
                 if len(vals)==4 and not re.search(r"[()]",line[m.start():]):
                     hits.append([format(Decimal(vals[j].replace(",","").replace("−","-"))*scale,".2f") for j in period_pair])
