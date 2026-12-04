@@ -243,9 +243,93 @@
           "status": "RESEARCH_ONLY"
         }
       }
+    },
+    {
+      "asof": "2026-12-04T22:41:28.284952+08:00",
+      "path": "snapshots/2026-12-04/run_47356555684_attempt_1.json",
+      "run_attempt": 1,
+      "run_id": 47356555684,
+      "sha256": "11bcb51bf31c58bf269e3ed590e6851959fd3bdcadac82a61f4cd134d23ee265",
+      "symbols": {
+        "002249": {
+          "error_stage": null,
+          "error_type": null,
+          "executable_quote": false,
+          "minute_rows_today": 241,
+          "observed_price_cny": 6.29,
+          "quality_issues": [
+            "OUTSIDE_CONTINUOUS_TRADING",
+            "QUOTE_STALE_OR_FUTURE",
+            "MINUTE_COMPLETENESS_UNVERIFIED"
+          ],
+          "quote_time": "2026-12-04T16:14:45+08:00",
+          "reported_volume_ratio": 0.89,
+          "status": "RESEARCH_ONLY"
+        },
+        "002696": {
+          "error_stage": null,
+          "error_type": null,
+          "executable_quote": false,
+          "minute_rows_today": 241,
+          "observed_price_cny": 6.5,
+          "quality_issues": [
+            "OUTSIDE_CONTINUOUS_TRADING",
+            "QUOTE_STALE_OR_FUTURE",
+            "MINUTE_COMPLETENESS_UNVERIFIED"
+          ],
+          "quote_time": "2026-12-04T16:14:45+08:00",
+          "reported_volume_ratio": 0.99,
+          "status": "RESEARCH_ONLY"
+        },
+        "300015": {
+          "error_stage": null,
+          "error_type": null,
+          "executable_quote": false,
+          "minute_rows_today": 241,
+          "observed_price_cny": 8.49,
+          "quality_issues": [
+            "OUTSIDE_CONTINUOUS_TRADING",
+            "QUOTE_STALE_OR_FUTURE",
+            "MINUTE_COMPLETENESS_UNVERIFIED"
+          ],
+          "quote_time": "2026-12-04T16:14:33+08:00",
+          "reported_volume_ratio": 0.92,
+          "status": "RESEARCH_ONLY"
+        },
+        "300896": {
+          "error_stage": null,
+          "error_type": null,
+          "executable_quote": false,
+          "minute_rows_today": 241,
+          "observed_price_cny": 78.52,
+          "quality_issues": [
+            "OUTSIDE_CONTINUOUS_TRADING",
+            "QUOTE_STALE_OR_FUTURE",
+            "MINUTE_COMPLETENESS_UNVERIFIED"
+          ],
+          "quote_time": "2026-12-04T16:14:57+08:00",
+          "reported_volume_ratio": 0.71,
+          "status": "RESEARCH_ONLY"
+        },
+        "301015": {
+          "error_stage": null,
+          "error_type": null,
+          "executable_quote": false,
+          "minute_rows_today": 241,
+          "observed_price_cny": 25.69,
+          "quality_issues": [
+            "OUTSIDE_CONTINUOUS_TRADING",
+            "QUOTE_STALE_OR_FUTURE",
+            "MINUTE_COMPLETENESS_UNVERIFIED"
+          ],
+          "quote_time": "2026-12-04T16:14:15+08:00",
+          "reported_volume_ratio": 0.57,
+          "status": "RESEARCH_ONLY"
+        }
+      }
     }
   ],
-  "entries_count": 3,
+  "entries_count": 4,
   "executable_candidates": [],
   "historical_PIT_verified": false,
   "index_is_not_live_quote": true,
@@ -254,55 +338,59 @@
       "error_stage": null,
       "error_type": null,
       "executable_quote": false,
-      "minute_rows_today": 198,
-      "observed_price_cny": 6.37,
+      "minute_rows_today": 241,
+      "observed_price_cny": 6.29,
       "quality_issues": [
-        "OBSERVED_FUTURE_MINUTE_LABEL",
+        "OUTSIDE_CONTINUOUS_TRADING",
+        "QUOTE_STALE_OR_FUTURE",
         "MINUTE_COMPLETENESS_UNVERIFIED"
       ],
-      "quote_time": "2026-12-04T14:16:09+08:00",
-      "reported_volume_ratio": 0.91,
+      "quote_time": "2026-12-04T16:14:45+08:00",
+      "reported_volume_ratio": 0.89,
       "status": "RESEARCH_ONLY"
     },
     "002696": {
       "error_stage": null,
       "error_type": null,
       "executable_quote": false,
-      "minute_rows_today": 198,
-      "observed_price_cny": 6.63,
+      "minute_rows_today": 241,
+      "observed_price_cny": 6.5,
       "quality_issues": [
-        "OBSERVED_FUTURE_MINUTE_LABEL",
+        "OUTSIDE_CONTINUOUS_TRADING",
+        "QUOTE_STALE_OR_FUTURE",
         "MINUTE_COMPLETENESS_UNVERIFIED"
       ],
-      "quote_time": "2026-12-04T14:16:12+08:00",
-      "reported_volume_ratio": 1.0,
+      "quote_time": "2026-12-04T16:14:45+08:00",
+      "reported_volume_ratio": 0.99,
       "status": "RESEARCH_ONLY"
     },
     "300015": {
       "error_stage": null,
       "error_type": null,
       "executable_quote": false,
-      "minute_rows_today": 198,
-      "observed_price_cny": 8.51,
+      "minute_rows_today": 241,
+      "observed_price_cny": 8.49,
       "quality_issues": [
-        "OBSERVED_FUTURE_MINUTE_LABEL",
+        "OUTSIDE_CONTINUOUS_TRADING",
+        "QUOTE_STALE_OR_FUTURE",
         "MINUTE_COMPLETENESS_UNVERIFIED"
       ],
-      "quote_time": "2026-12-04T14:16:15+08:00",
-      "reported_volume_ratio": 0.89,
+      "quote_time": "2026-12-04T16:14:33+08:00",
+      "reported_volume_ratio": 0.92,
       "status": "RESEARCH_ONLY"
     },
     "300896": {
       "error_stage": null,
       "error_type": null,
       "executable_quote": false,
-      "minute_rows_today": 198,
-      "observed_price_cny": 79.19,
+      "minute_rows_today": 241,
+      "observed_price_cny": 78.52,
       "quality_issues": [
-        "OBSERVED_FUTURE_MINUTE_LABEL",
+        "OUTSIDE_CONTINUOUS_TRADING",
+        "QUOTE_STALE_OR_FUTURE",
         "MINUTE_COMPLETENESS_UNVERIFIED"
       ],
-      "quote_time": "2026-12-04T14:16:18+08:00",
+      "quote_time": "2026-12-04T16:14:57+08:00",
       "reported_volume_ratio": 0.71,
       "status": "RESEARCH_ONLY"
     },
@@ -310,18 +398,19 @@
       "error_stage": null,
       "error_type": null,
       "executable_quote": false,
-      "minute_rows_today": 198,
-      "observed_price_cny": 26.09,
+      "minute_rows_today": 241,
+      "observed_price_cny": 25.69,
       "quality_issues": [
-        "OBSERVED_FUTURE_MINUTE_LABEL",
+        "OUTSIDE_CONTINUOUS_TRADING",
+        "QUOTE_STALE_OR_FUTURE",
         "MINUTE_COMPLETENESS_UNVERIFIED"
       ],
-      "quote_time": "2026-12-04T14:16:12+08:00",
-      "reported_volume_ratio": 0.59,
+      "quote_time": "2026-12-04T16:14:15+08:00",
+      "reported_volume_ratio": 0.57,
       "status": "RESEARCH_ONLY"
     }
   },
-  "latest_run": 47279970149,
+  "latest_run": 47356555684,
   "minute_data_complete_certified": false,
   "orders": [],
   "phase": "P1_READ_ONLY_DAILY_SNAPSHOT_INDEX",
@@ -338,14 +427,14 @@
       "observed_sample_success_ratio": 1.0,
       "provider_sla_certified": false,
       "quality_issue_samples": {
-        "MINUTE_COMPLETENESS_UNVERIFIED": 3,
+        "MINUTE_COMPLETENESS_UNVERIFIED": 4,
         "OBSERVED_FUTURE_MINUTE_LABEL": 2,
-        "OUTSIDE_CONTINUOUS_TRADING": 1,
-        "QUOTE_STALE_OR_FUTURE": 1
+        "OUTSIDE_CONTINUOUS_TRADING": 2,
+        "QUOTE_STALE_OR_FUTURE": 2
       },
       "recoveries_after_failed_sample": 0,
-      "research_snapshots": 3,
-      "samples": 3,
+      "research_snapshots": 4,
+      "samples": 4,
       "source_failures": 0,
       "trade_gate": "BLOCKED"
     },
@@ -360,14 +449,14 @@
       "observed_sample_success_ratio": 1.0,
       "provider_sla_certified": false,
       "quality_issue_samples": {
-        "MINUTE_COMPLETENESS_UNVERIFIED": 3,
+        "MINUTE_COMPLETENESS_UNVERIFIED": 4,
         "OBSERVED_FUTURE_MINUTE_LABEL": 2,
-        "OUTSIDE_CONTINUOUS_TRADING": 1,
-        "QUOTE_STALE_OR_FUTURE": 1
+        "OUTSIDE_CONTINUOUS_TRADING": 2,
+        "QUOTE_STALE_OR_FUTURE": 2
       },
       "recoveries_after_failed_sample": 0,
-      "research_snapshots": 3,
-      "samples": 3,
+      "research_snapshots": 4,
+      "samples": 4,
       "source_failures": 0,
       "trade_gate": "BLOCKED"
     },
@@ -382,14 +471,14 @@
       "observed_sample_success_ratio": 1.0,
       "provider_sla_certified": false,
       "quality_issue_samples": {
-        "MINUTE_COMPLETENESS_UNVERIFIED": 3,
+        "MINUTE_COMPLETENESS_UNVERIFIED": 4,
         "OBSERVED_FUTURE_MINUTE_LABEL": 2,
-        "OUTSIDE_CONTINUOUS_TRADING": 1,
-        "QUOTE_STALE_OR_FUTURE": 1
+        "OUTSIDE_CONTINUOUS_TRADING": 2,
+        "QUOTE_STALE_OR_FUTURE": 2
       },
       "recoveries_after_failed_sample": 0,
-      "research_snapshots": 3,
-      "samples": 3,
+      "research_snapshots": 4,
+      "samples": 4,
       "source_failures": 0,
       "trade_gate": "BLOCKED"
     },
@@ -404,14 +493,14 @@
       "observed_sample_success_ratio": 1.0,
       "provider_sla_certified": false,
       "quality_issue_samples": {
-        "MINUTE_COMPLETENESS_UNVERIFIED": 3,
+        "MINUTE_COMPLETENESS_UNVERIFIED": 4,
         "OBSERVED_FUTURE_MINUTE_LABEL": 2,
-        "OUTSIDE_CONTINUOUS_TRADING": 1,
-        "QUOTE_STALE_OR_FUTURE": 1
+        "OUTSIDE_CONTINUOUS_TRADING": 2,
+        "QUOTE_STALE_OR_FUTURE": 2
       },
       "recoveries_after_failed_sample": 0,
-      "research_snapshots": 3,
-      "samples": 3,
+      "research_snapshots": 4,
+      "samples": 4,
       "source_failures": 0,
       "trade_gate": "BLOCKED"
     },
@@ -426,14 +515,14 @@
       "observed_sample_success_ratio": 1.0,
       "provider_sla_certified": false,
       "quality_issue_samples": {
-        "MINUTE_COMPLETENESS_UNVERIFIED": 3,
+        "MINUTE_COMPLETENESS_UNVERIFIED": 4,
         "OBSERVED_FUTURE_MINUTE_LABEL": 2,
-        "OUTSIDE_CONTINUOUS_TRADING": 1,
-        "QUOTE_STALE_OR_FUTURE": 1
+        "OUTSIDE_CONTINUOUS_TRADING": 2,
+        "QUOTE_STALE_OR_FUTURE": 2
       },
       "recoveries_after_failed_sample": 0,
-      "research_snapshots": 3,
-      "samples": 3,
+      "research_snapshots": 4,
+      "samples": 4,
       "source_failures": 0,
       "trade_gate": "BLOCKED"
     }
