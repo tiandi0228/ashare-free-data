@@ -142,6 +142,13 @@ def extract(text,code):
         # Observed standalone consolidated titles with explicit audit
         # qualifiers or cumulative periods. Do not accept mixed group/bank
         # tables, bare titles, continuation pages, or quarterly-only titles.
+        # Exact Shenzhen inline-unit title from the pinned 000822 report.
+        # Preserve the unit as header evidence rather than deleting it.
+        inline=next((k for k,v in HEADINGS.items() if re.fullmatch(r"\d+[.、]合并年初到报告期末"+v[2:]+r"单位:元",s)),None) if code=="sz.000822" else None
+        if inline and inline in ("income","cash"):
+            if inline in sections:raise ValueError("duplicate consolidated section")
+            active=inline;sections[active]=["单位:元"];section_titles[active]="合并年初到报告期末"+HEADINGS[inline][2:]
+            continue
         if not heading:
             for k,v in HEADINGS.items():
                 numbered=r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"
