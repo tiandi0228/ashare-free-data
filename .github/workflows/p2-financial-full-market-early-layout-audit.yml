@@ -1,0 +1,33 @@
+name: P2 financial full market early layout audit (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_full_market_early_layout_audit.py'
+      - '.github/workflows/p2-financial-full-market-early-layout-audit.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Replay residual earlier original reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15489164776/zip > baseline.zip
+          for id in 15341832893 15343047359 15344105484 15347069311 15349326496 15354761604 15354722066 15355681987 15358999889 15364556088 15365473425 15367645214 15373172950 15438004035 15438179549 15441432646 15443041462 15443300778 15442514593 15443991454 15443852449 15444430198 15442944712 15444198519 15445728852 15446970829 15446842028 15446222978; do
+            gh api repos/${{ github.repository }}/actions/artifacts/$id/zip > "$id.zip"
+          done
+          python -m collector.p2_financial_full_market_early_layout_audit --baseline baseline.zip --archives 15341832893.zip 15343047359.zip 15344105484.zip 15347069311.zip 15349326496.zip 15354761604.zip 15354722066.zip 15355681987.zip 15358999889.zip 15364556088.zip 15365473425.zip 15367645214.zip 15373172950.zip 15438004035.zip 15438179549.zip 15441432646.zip 15443041462.zip 15443300778.zip 15442514593.zip 15443991454.zip 15443852449.zip 15444430198.zip 15442944712.zip 15444198519.zip 15445728852.zip 15446970829.zip 15446842028.zip 15446222978.zip --out p2-financial-full-market-early-layout-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-full-market-early-layout-audit
+          path: p2-financial-full-market-early-layout-audit.json
+          if-no-files-found: error

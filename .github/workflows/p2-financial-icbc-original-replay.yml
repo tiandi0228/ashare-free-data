@@ -1,0 +1,31 @@
+name: P2 financial ICBC original replay (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_icbc_original_replay.py'
+      - '.github/workflows/p2-financial-icbc-original-replay.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replay immutable original and verify cumulative amounts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p test_p2_financial_icbc_layout.py -v
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15679178009/zip > originals.zip
+          python -m collector.p2_financial_icbc_original_replay --archive originals.zip --out recovered
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-icbc-original-replay
+          path: recovered/
+          if-no-files-found: error

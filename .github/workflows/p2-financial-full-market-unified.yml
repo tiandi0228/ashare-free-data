@@ -1,0 +1,32 @@
+name: P2 financial full market unified ledger (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_full_market_unified.py'
+      - '.github/workflows/p2-financial-full-market-unified.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Reconcile independently audited branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15458080677/zip > base.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15458809890/zip > scan.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15458816782/zip > recovery.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15458936383/zip > repair.zip
+          python -m collector.p2_financial_full_market_unified --base base.zip --scan scan.zip --recovery recovery.zip --repair repair.zip --recovery-pin ff7482365b562b3faafc71f6bd993e900681b0b3c96c0fad138c34ef78e5393f --repair-pin 550cbb825ae089297d4e5f5d65921221cab5d24911c4b23d85a05892b729dc15 --out unified
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-full-market-unified
+          path: unified/
+          if-no-files-found: error

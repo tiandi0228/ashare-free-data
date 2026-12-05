@@ -1,0 +1,32 @@
+name: P2 financial remaining layout diagnostic (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_remaining_layout_diagnostic.py'
+      - '.github/workflows/p2-financial-remaining-layout-diagnostic.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Inspect four pinned original reports offline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15687083537/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15679178009/zip > originals.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15681871689/zip > revisions.zip
+          python -m collector.p2_financial_remaining_layout_diagnostic --baseline baseline.zip --archives originals.zip revisions.zip --out p2-remaining-layout-diagnostic.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-remaining-layout-diagnostic
+          path: p2-remaining-layout-diagnostic.json
+          if-no-files-found: error

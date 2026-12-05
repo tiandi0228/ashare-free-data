@@ -1,0 +1,38 @@
+name: P2 financial revenue original context (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_revenue_original_context.py'
+      - 'collector/p2_financial_statement_extract.py'
+      - 'tests/test_p2_financial_four_period.py'
+      - '.github/workflows/p2-financial-revenue-original-context.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run four-period regression tests
+        run: python -m unittest discover -s tests -p test_p2_financial_four_period.py -v
+      - name: Verify original statement context
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15572398388/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15555079220/zip > triage.zip
+          for id in 15455331686 15455177241 15455848212 15455992820 15457375959 15456393548 15457846955 15456949484 15458153951 15458128404 15459307351 15459476715 15445016649 15445461087 15445042432 15445776787 15446597625 15447611007 15448725903 15448032077 15447604704 15448531946 15457049959 15457224064 15457838224 15460362969 15460127536 15460780935 15461768064 15461623341 15341832893 15343047359 15344105484 15347069311 15349326496 15354761604 15354722066 15355681987 15358999889 15364556088 15365473425 15367645214 15373172950 15438004035 15438179549 15441432646 15443041462 15443300778 15442514593 15443991454 15443852449 15444430198 15442944712 15444198519 15445728852 15446970829 15446842028 15446222978; do
+            gh api repos/${{ github.repository }}/actions/artifacts/$id/zip > "$id.zip"
+          done
+          python -m collector.p2_financial_revenue_original_context --baseline baseline.zip --triage triage.zip --archives 15455331686.zip 15455177241.zip 15455848212.zip 15455992820.zip 15457375959.zip 15456393548.zip 15457846955.zip 15456949484.zip 15458153951.zip 15458128404.zip 15459307351.zip 15459476715.zip 15445016649.zip 15445461087.zip 15445042432.zip 15445776787.zip 15446597625.zip 15447611007.zip 15448725903.zip 15448032077.zip 15447604704.zip 15448531946.zip 15457049959.zip 15457224064.zip 15457838224.zip 15460362969.zip 15460127536.zip 15460780935.zip 15461768064.zip 15461623341.zip 15341832893.zip 15343047359.zip 15344105484.zip 15347069311.zip 15349326496.zip 15354761604.zip 15354722066.zip 15355681987.zip 15358999889.zip 15364556088.zip 15365473425.zip 15367645214.zip 15373172950.zip 15438004035.zip 15438179549.zip 15441432646.zip 15443041462.zip 15443300778.zip 15442514593.zip 15443991454.zip 15443852449.zip 15444430198.zip 15442944712.zip 15444198519.zip 15445728852.zip 15446970829.zip 15446842028.zip 15446222978.zip --out p2-financial-revenue-original-context.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-revenue-original-context
+          path: p2-financial-revenue-original-context.json
+          if-no-files-found: error

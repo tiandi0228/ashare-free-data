@@ -1,0 +1,51 @@
+name: P2 financial revenue repair ledger (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_revenue_repair_ledger.py'
+      - 'collector/p2_financial_scale_gap_queue.py'
+      - 'collector/p2_financial_evidence_ledger.py'
+      - 'collector/p2_financial_1000_plan.py'
+      - 'collector/p2_gap_disposition.py'
+      - '.github/workflows/p2-financial-revenue-repair-ledger.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download pinned artifacts and verify ledger
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/15573314966/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15578006717/zip > diagnostic.zip
+          python -m collector.p2_financial_revenue_repair_ledger --baseline baseline.zip --diagnostic diagnostic.zip --out repaired
+          python - <<'PY'
+          import json, zipfile
+          from pathlib import Path
+          with zipfile.ZipFile("baseline.zip") as z:
+              old = json.loads(z.read("ledger.json"))
+          new = json.loads(Path("repaired/ledger.json").read_bytes())
+          before = {r["code"]: r for r in old["records"]}
+          after = {r["code"]: r for r in new["records"]}
+          assert before.keys() == after.keys()
+          gains = set(new["revenue_offline_repair_codes"])
+          assert len(gains) == 36
+          assert all(before[c] == after[c] for c in before if c not in gains)
+          assert all(before[c]["status"] == "PDF_ONLY" and after[c]["status"] == "VALUES_RESEARCH_ONLY" for c in gains)
+          assert new["trade_gate"] == "BLOCKED" and new["historical_PIT_verified"] is False
+          assert new["orders"] == new["executable_candidates"] == []
+          assert all(r["eligible_for_trading"] is False for r in new["records"])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-revenue-repair-ledger
+          path: repaired/
+          if-no-files-found: error

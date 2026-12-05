@@ -1,0 +1,492 @@
+name: P2 gap prospective recovery plan (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_gap_recovery_plan.py'
+      - 'collector/p2_holdout_protocol.py'
+      - 'collector/p2_alternative_signals.py'
+      - 'collector/p2_pullback_filters.py'
+      - 'tests/test_p2_pullback_filters.py'
+      - 'collector/p2_alternative_risk_attribution.py'
+      - 'tests/test_p2_alternative_risk_attribution.py'
+      - 'tests/test_p2_alternative_signals.py'
+      - 'tests/test_p2_holdout_protocol.py'
+      - 'collector/p2_gap_disposition.py'
+      - 'collector/p2_effective_universe.py'
+      - 'collector/p2_technical_score.py'
+      - 'collector/p2_fundamental_contract.py'
+      - 'collector/p2_financial_pdf_pilot.py'
+      - 'collector/p2_financial_index_probe.py'
+      - 'collector/p2_financial_discovery.py'
+      - 'collector/p2_financial_statement_extract.py'
+      - 'collector/p2_financial_parser_diagnostics.py'
+      - 'collector/p2_financial_offline_replay.py'
+      - 'collector/p2_financial_evidence_ledger.py'
+      - 'collector/p2_financial_pilot_closeout.py'
+      - 'collector/p2_financial_gap_retry.py'
+      - 'collector/p2_financial_pending_layouts.py'
+      - 'collector/p2_financial_full_replay.py'
+      - 'collector/p2_financial_scale_plan.py'
+      - 'collector/p2_financial_scale_execute.py'
+      - 'collector/p2_financial_scale_ledger.py'
+      - 'tests/test_p2_financial_scale_plan.py'
+      - 'tests/test_p2_financial_scale_execute.py'
+      - 'tests/test_p2_financial_pilot_closeout.py'
+      - 'collector/p2_financial_expansion_plan.py'
+      - 'collector/p2_financial_expansion_execute.py'
+      - 'tests/test_p2_financial_expansion_execute.py'
+      - 'tests/test_p2_financial_expansion_plan.py'
+      - 'tests/test_p2_financial_evidence_ledger.py'
+      - 'collector/p2_financial_batch_extract.py'
+      - 'tests/test_p2_financial_batch_extract.py'
+      - 'tests/test_p2_financial_statement_extract.py'
+      - 'tests/test_p2_financial_discovery.py'
+      - 'tests/test_p2_financial_index_probe.py'
+      - 'tests/test_p2_financial_pdf_pilot.py'
+      - 'tests/test_p2_fundamental_contract.py'
+      - 'tests/test_p2_technical_score.py'
+      - 'tests/test_p2_effective_universe.py'
+      - 'tests/test_p2_gap_disposition.py'
+      - 'collector/p2_short_signal_replay.py'
+      - 'collector/p2_short_horizon_proxy.py'
+      - 'collector/p2_short_risk_proxy.py'
+      - 'collector/p2_short_parameter_grid.py'
+      - 'collector/p2_short_trend_strata.py'
+      - 'collector/p2_medium_proxy.py'
+      - 'collector/p2_medium_risk_path.py'
+      - 'collector/p2_medium_budget_proxy.py'
+      - 'tests/test_p2_medium_budget_proxy.py'
+      - 'tests/test_p2_medium_risk_path.py'
+      - 'tests/test_p2_medium_proxy.py'
+      - 'tests/test_p2_short_trend_strata.py'
+      - 'tests/test_p2_short_parameter_grid.py'
+      - 'tests/test_p2_short_risk_proxy.py'
+      - 'tests/test_p2_short_horizon_proxy.py'
+      - 'tests/test_p2_short_signal_replay.py'
+      - 'collector/p2_full_refresh_manifest.py'
+      - 'collector/p2_refresh_checkpoint.py'
+      - 'collector/p2_refresh_batch_replay.py'
+      - 'collector/p2_refresh_aggregate.py'
+      - 'tests/test_p2_refresh_aggregate.py'
+      - 'collector/p2_refresh_batch_observe.py'
+      - 'tests/test_p2_refresh_provider_retry.py'
+      - 'tests/test_p2_refresh_batch_replay.py'
+      - 'tests/test_p2_refresh_checkpoint.py'
+      - 'tests/test_p2_full_refresh_manifest.py'
+      - 'collector/p2_residual_risk.py'
+      - 'tests/test_p2_residual_risk.py'
+      - 'collector/p2_gap_extension_replay.py'
+      - 'tests/test_p2_gap_extension_replay.py'
+      - 'tests/test_p2_gap_recovery_plan.py'
+      - '.github/workflows/p2-gap-recovery-plan.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'collector/p2_gap_recovery_plan.py'
+      - 'collector/p2_holdout_protocol.py'
+      - 'collector/p2_alternative_signals.py'
+      - 'collector/p2_pullback_filters.py'
+      - 'tests/test_p2_pullback_filters.py'
+      - 'collector/p2_alternative_risk_attribution.py'
+      - 'tests/test_p2_alternative_risk_attribution.py'
+      - 'tests/test_p2_alternative_signals.py'
+      - 'tests/test_p2_holdout_protocol.py'
+      - 'collector/p2_gap_disposition.py'
+      - 'collector/p2_effective_universe.py'
+      - 'collector/p2_technical_score.py'
+      - 'collector/p2_fundamental_contract.py'
+      - 'collector/p2_financial_pdf_pilot.py'
+      - 'collector/p2_financial_index_probe.py'
+      - 'collector/p2_financial_discovery.py'
+      - 'collector/p2_financial_statement_extract.py'
+      - 'collector/p2_financial_parser_diagnostics.py'
+      - 'collector/p2_financial_offline_replay.py'
+      - 'collector/p2_financial_evidence_ledger.py'
+      - 'collector/p2_financial_pilot_closeout.py'
+      - 'collector/p2_financial_gap_retry.py'
+      - 'collector/p2_financial_pending_layouts.py'
+      - 'collector/p2_financial_full_replay.py'
+      - 'collector/p2_financial_scale_plan.py'
+      - 'collector/p2_financial_scale_execute.py'
+      - 'collector/p2_financial_scale_ledger.py'
+      - 'tests/test_p2_financial_scale_plan.py'
+      - 'tests/test_p2_financial_scale_execute.py'
+      - 'tests/test_p2_financial_pilot_closeout.py'
+      - 'collector/p2_financial_expansion_plan.py'
+      - 'collector/p2_financial_expansion_execute.py'
+      - 'tests/test_p2_financial_expansion_execute.py'
+      - 'tests/test_p2_financial_expansion_plan.py'
+      - 'tests/test_p2_financial_evidence_ledger.py'
+      - 'collector/p2_financial_batch_extract.py'
+      - 'tests/test_p2_financial_batch_extract.py'
+      - 'tests/test_p2_financial_statement_extract.py'
+      - 'tests/test_p2_financial_discovery.py'
+      - 'tests/test_p2_financial_index_probe.py'
+      - 'tests/test_p2_financial_pdf_pilot.py'
+      - 'tests/test_p2_fundamental_contract.py'
+      - 'tests/test_p2_technical_score.py'
+      - 'tests/test_p2_effective_universe.py'
+      - 'tests/test_p2_gap_disposition.py'
+      - 'collector/p2_short_signal_replay.py'
+      - 'collector/p2_short_horizon_proxy.py'
+      - 'collector/p2_short_risk_proxy.py'
+      - 'collector/p2_short_parameter_grid.py'
+      - 'collector/p2_short_trend_strata.py'
+      - 'collector/p2_medium_proxy.py'
+      - 'collector/p2_medium_risk_path.py'
+      - 'collector/p2_medium_budget_proxy.py'
+      - 'tests/test_p2_medium_budget_proxy.py'
+      - 'tests/test_p2_medium_risk_path.py'
+      - 'tests/test_p2_medium_proxy.py'
+      - 'tests/test_p2_short_trend_strata.py'
+      - 'tests/test_p2_short_parameter_grid.py'
+      - 'tests/test_p2_short_risk_proxy.py'
+      - 'tests/test_p2_short_horizon_proxy.py'
+      - 'tests/test_p2_short_signal_replay.py'
+      - 'collector/p2_full_refresh_manifest.py'
+      - 'collector/p2_refresh_checkpoint.py'
+      - 'collector/p2_refresh_batch_replay.py'
+      - 'collector/p2_refresh_aggregate.py'
+      - 'tests/test_p2_refresh_aggregate.py'
+      - 'collector/p2_refresh_batch_observe.py'
+      - 'tests/test_p2_refresh_provider_retry.py'
+      - 'tests/test_p2_refresh_batch_replay.py'
+      - 'tests/test_p2_refresh_checkpoint.py'
+      - 'tests/test_p2_full_refresh_manifest.py'
+      - 'collector/p2_residual_risk.py'
+      - 'tests/test_p2_residual_risk.py'
+      - 'collector/p2_gap_extension_replay.py'
+      - 'tests/test_p2_gap_extension_replay.py'
+      - 'tests/test_p2_gap_recovery_plan.py'
+      - '.github/workflows/p2-gap-recovery-plan.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest tests.test_p2_gap_recovery_plan tests.test_p2_original_gap_window_triage tests.test_p2_gap_extension_replay tests.test_p2_residual_risk tests.test_p2_full_refresh_manifest tests.test_p2_refresh_checkpoint tests.test_p2_refresh_batch_replay tests.test_p2_refresh_aggregate.AggregateTests tests.test_p2_refresh_provider_retry tests.test_p2_short_signal_replay tests.test_p2_short_horizon_proxy tests.test_p2_short_risk_proxy tests.test_p2_short_parameter_grid tests.test_p2_short_trend_strata tests.test_p2_medium_proxy -v
+      - name: Replay pinned originals and coverage
+        run: |
+          set -euo pipefail
+          git fetch --depth=1 origin cea3a55aa14805d7b6b776b44d3782a70be582e2
+          git worktree add --detach "$RUNNER_TEMP/archive" FETCH_HEAD
+          git fetch --depth=1 origin 6772f36217d39cfedad0cb5b70789bc7d2c16c99
+          git worktree add --detach "$RUNNER_TEMP/coverage" FETCH_HEAD
+          python -m collector.p2_gap_recovery_plan --coverage "$RUNNER_TEMP/coverage/summaries/5ba00fbd720fad90.json" --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --out p2-gap-recovery.json
+      - name: Prepare read-only full-universe refresh manifest (no additional collection)
+        run: python -m collector.p2_full_refresh_manifest --coverage "$RUNNER_TEMP/coverage/summaries/5ba00fbd720fad90.json" --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --out p2-full-refresh-manifest.json
+      - name: Initialize full refresh checkpoint without provider calls
+        run: python -m collector.p2_refresh_checkpoint --manifest p2-full-refresh-manifest.json --out p2-refresh-checkpoint.json
+      - name: Download and verify fixed complete refresh artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/15169345741/zip > frozen-refresh.zip
+          echo '29c314f023379729e5308b805a0ecd35188eccbdaeed4046387b7a2e1d35981d  frozen-refresh.zip' | sha256sum -c -
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path
+          with zipfile.ZipFile("frozen-refresh.zip") as z:
+              names=z.namelist()
+              assert len(names)==len(set(names))
+              assert all(not n.startswith("/") and ".." not in Path(n).parts for n in names)
+              assert sum(x.file_size for x in z.infolist())<200_000_000
+              z.extractall("previous-pilot")
+          PY
+      - name: Reuse and verify pinned gap evidence (no redundant provider calls)
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, hashlib
+          from pathlib import Path
+          p=Path("previous-pilot")
+          plan=json.loads(Path("p2-gap-recovery.json").read_bytes())
+          ext=json.loads((p/"p2-gap-extension/report.json").read_bytes())
+          residual=json.loads((p/"p2-residual-risk/report.json").read_bytes())
+          assert ext["trade_gate"]==residual["trade_gate"]=="BLOCKED"
+          assert ext["orders"]==ext["executable_candidates"]==residual["orders"]==residual["executable_candidates"]==[]
+          assert ext["issuer_count"]==24 and ext["new_cutoff_vendor_window_recovered"]==22
+          assert residual["notice_explained"]==2
+          by_code={r["issuer"]:r for r in plan["rows"]}
+          for r in ext["results"]:
+              code=r["issuer"]
+              assert code in by_code and r["original_csv_sha256"]==by_code[code]["original_csv_sha256"]
+              f=p/"p2-gap-extension"/r["filename"]
+              assert f.is_file() and not f.is_symlink()
+              assert hashlib.sha256(f.read_bytes()).hexdigest()==r["extension_sha256"]
+          for r in residual["results"]:
+              assert r["notice_text_verified"] is True
+              f=p/"p2-residual-risk"/(r["issuer"]+".pdf")
+              assert f.is_file() and not f.is_symlink()
+              assert hashlib.sha256(f.read_bytes()).hexdigest()==r["pdf_sha256"]
+          PY
+          cp -a previous-pilot/p2-gap-extension previous-pilot/p2-residual-risk .
+      - name: Replay all 400 frozen batches without supplier calls
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/archive/5ba00fbd720fad90"
+          cp -a previous-pilot/p2-batch-* .
+          python -m collector.p2_refresh_aggregate --manifest p2-full-refresh-manifest.json --archive-epoch "$ROOT" --packages p2-batch-* --out p2-refresh-aggregate.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path("p2-refresh-aggregate.json").read_text())
+          prior=json.loads(Path("previous-pilot/p2-refresh-aggregate.json").read_text())
+          assert r==prior
+          assert r["manifest_sha256"]=="4a1383eed37e8befa49a0769ae583f093d5f355cc46366eb62dc56680b67ae0b"
+          assert r["accepted_batch_indices"]==list(range(400)) and r["accepted_issuers"]==3194
+          assert r["research_feature_issuers"]==3175 and r["research_gap_issuers"]==19
+          assert r["next_pending_batch"] is None and r["full_universe_observed"] is True and r["unobserved_issuers"]==0
+          assert r["trade_gate"]=="BLOCKED" and r["historical_PIT_verified"] is False
+          assert r["orders"]==r["executable_candidates"]==[]
+          print("P2_FROZEN_FULL_REPLAY: 400 batches, 3194 issuers, 3175 features, 19 gaps; provider_calls=0")
+          PY
+      - name: Reconcile nineteen feature gaps against pinned P3 evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m unittest tests.test_p2_gap_disposition -v
+          gh api repos/${{ github.repository }}/actions/artifacts/15242369330/zip > p3-pinned.zip
+          python -m collector.p2_gap_disposition --aggregate p2-refresh-aggregate.json --archive p3-pinned.zip --out p2-gap-disposition.json
+      - name: Reconcile effective research universe
+        run: |
+          python -m unittest tests.test_p2_effective_universe -v
+          python -m collector.p2_effective_universe --aggregate p2-refresh-aggregate.json --disposition p2-gap-disposition.json --out p2-effective-universe.json
+      - name: Score effective research universe using original bars
+        run: |
+          python -m unittest tests.test_p2_technical_score -v
+          python -m collector.p2_technical_score --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --aggregate p2-refresh-aggregate.json --universe p2-effective-universe.json --out p2-technical-score.json
+      - name: Replay short-horizon research signal on frozen originals
+        run: python -m collector.p2_short_signal_replay --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --report p2-refresh-aggregate.json --out p2-short-signal-replay.json
+      - name: Observe 3 4 5 session vendor proxies (not fills)
+        run: python -m collector.p2_short_horizon_proxy --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --report p2-refresh-aggregate.json --signal-report p2-short-signal-replay.json --out p2-short-horizon-proxy.json
+      - name: Research risk budget and daily-bar exit proxies
+        run: python -m collector.p2_short_risk_proxy --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --report p2-refresh-aggregate.json --signal-report p2-short-signal-replay.json --out p2-short-risk-proxy.json
+      - name: Compare fixed research-only parameter grid
+        run: python -m collector.p2_short_parameter_grid --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --report p2-refresh-aggregate.json --signal-report p2-short-signal-replay.json --baseline p2-short-risk-proxy.json --out p2-short-parameter-grid.json
+      - name: Freeze prospective holdout protocol
+        run: |
+          python -m unittest tests.test_p2_holdout_protocol -v
+          python -m collector.p2_holdout_protocol --grid p2-short-parameter-grid.json --out p2-holdout-protocol.json
+      - name: Compare chronological trend and volume strata
+        run: python -m collector.p2_short_trend_strata --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --report p2-refresh-aggregate.json --signal-report p2-short-signal-replay.json --out p2-short-trend-strata.json
+      - name: Compare fixed alternative signals on development sample only
+        run: |
+          python -m unittest tests.test_p2_alternative_signals -v
+          python -m collector.p2_alternative_signals --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --report p2-refresh-aggregate.json --out p2-alternative-signals.json
+      - name: Attribute alternative signal exit risks
+        run: |
+          python -m unittest tests.test_p2_alternative_risk_attribution -v
+          python -m collector.p2_alternative_risk_attribution --report p2-alternative-signals.json --out p2-alternative-risk-attribution.json
+      - name: Compare causal pullback risk filters
+        run: |
+          python -m unittest tests.test_p2_pullback_filters -v
+          python -m collector.p2_pullback_filters --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --aggregate p2-refresh-aggregate.json --baseline p2-alternative-signals.json --out p2-pullback-filters.json
+      - name: Replay fixed 20 40 60 session medium horizon research
+        run: python -m collector.p2_medium_proxy --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --report p2-refresh-aggregate.json --out p2-medium-proxy.json
+      - name: Verify medium horizon adverse excursion and loss budget
+        run: |
+          python -m unittest tests.test_p2_medium_risk_path -v
+          python -m collector.p2_medium_risk_path --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --aggregate p2-refresh-aggregate.json --baseline p2-medium-proxy.json --out p2-medium-risk-path.json
+      - name: Compare risk-sized medium horizon exit proxies
+        run: |
+          python -m unittest tests.test_p2_medium_budget_proxy -v
+          python -m collector.p2_medium_budget_proxy --manifest p2-full-refresh-manifest.json --archive-epoch "$RUNNER_TEMP/archive/5ba00fbd720fad90" --packages . --aggregate p2-refresh-aggregate.json --baseline p2-medium-proxy.json --out p2-medium-budget-proxy.json
+      - name: Verify fundamental evidence contract without fabricating financial data
+        run: |
+          python -m unittest tests.test_p2_fundamental_contract -v
+          printf '[]\n' > p2-fundamental-input.json
+          python -m collector.p2_fundamental_contract --input p2-fundamental-input.json --asof 2026-11-25 --out p2-fundamental-contract.json
+      - name: Diagnose pinned financial report layouts without provider calls
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15341832893/zip > pinned-financial.zip
+          python -m collector.p2_financial_parser_diagnostics --archive pinned-financial.zip --out p2-financial-parser-diagnostics.json
+      - name: Replay pinned financial PDFs offline
+        run: |
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          python -m unittest tests.test_p2_financial_statement_extract -v
+          python -m collector.p2_financial_offline_replay --archive pinned-financial.zip --out p2-financial-offline-replay.json
+      - name: Accumulate pinned financial evidence without provider calls
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m unittest tests.test_p2_financial_evidence_ledger -v
+          gh api repos/${{ github.repository }}/actions/artifacts/15343047359/zip > pinned-financial-2.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15344105484/zip > pinned-financial-3.zip
+          python -m collector.p2_financial_evidence_ledger --archives pinned-financial.zip pinned-financial-2.zip pinned-financial-3.zip --out p2-financial-evidence-ledger.json
+      - name: Plan nonoverlapping financial expansion to 100 issuers
+        run: |
+          python -m unittest tests.test_p2_financial_expansion_plan -v
+          python -m collector.p2_financial_expansion_plan --aggregate p2-refresh-aggregate.json --ledger p2-financial-evidence-ledger.json --out p2-financial-expansion-plan.json
+      - name: Bounded official financial PDF pilot
+        run: |
+          python -m unittest tests.test_p2_financial_pdf_pilot -v
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          python -m collector.p2_financial_pdf_pilot --out p2-financial-pilot
+      - name: Match financial disclosure index to original PDF identifiers
+        run: |
+          python -m unittest tests.test_p2_financial_index_probe -v
+          python -m collector.p2_financial_index_probe --out p2-financial-index
+      - name: Discover quarterly reports for bounded twenty issuer pilot
+        run: |
+          python -m unittest tests.test_p2_financial_discovery -v
+          python -m collector.p2_financial_discovery --aggregate p2-refresh-aggregate.json --out p2-financial-discovery
+      - name: Compare generic financial extraction with pinned pilot values
+        run: |
+          python -m unittest tests.test_p2_financial_statement_extract -v
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from collector.p2_financial_statement_extract import extract
+          p=Path("p2-financial-pilot")
+          report=json.loads((p/"report.json").read_text())
+          rows=[]
+          for r in report["records"]:
+              code=r["code"]
+              try:
+                  values=extract((p/(code+".txt")).read_text(),code)
+                  status="MATCH" if values==r.get("values") else "VALUE_MISMATCH"
+              except (OSError,ValueError) as e:
+                  status="UNAVAILABLE"
+                  values=None
+                  reason=str(e)
+              rows.append(dict(code=code,status=status,values=values,reason=reason if status=="UNAVAILABLE" else None))
+          result=dict(records=rows,matched=sum(r["status"]=="MATCH" for r in rows),historical_PIT_verified=False,trade_gate="BLOCKED",orders=[],executable_candidates=[])
+          Path("p2-financial-extract-check.json").write_text(json.dumps(result,indent=2))
+          print("P2_FINANCIAL_EXTRACT_CHECK:",json.dumps(result))
+          PY
+      - name: Download and extract bounded batch of discovered financial PDFs
+        run: |
+          python -m unittest tests.test_p2_financial_batch_extract -v
+          python -m collector.p2_financial_batch_extract --discovery p2-financial-discovery/report.json --pilot p2-financial-pilot/report.json --out p2-financial-batch
+      - name: Reconcile pinned first expansion and execute remaining bounded batches
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15347069311/zip > pinned-financial-expansion-1.zip
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from collector.p2_financial_evidence_ledger import extend
+          load=lambda x:json.loads(Path(x).read_bytes())
+          r=extend(load("p2-financial-evidence-ledger.json"),Path("pinned-financial-expansion-1.zip"),load("p2-financial-expansion-plan.json"))
+          Path("p2-financial-expanded-ledger.json").write_text(json.dumps(r,indent=2))
+          print("P2_FINANCIAL_EXPANDED_LEDGER:",json.dumps({k:v for k,v in r.items() if k!="records"}))
+          PY
+          for i in 2 3 4; do
+            python -m collector.p2_financial_expansion_execute --plan p2-financial-expansion-plan.json --aggregate p2-refresh-aggregate.json --ledger p2-financial-evidence-ledger.json --batch-index "$i" --out "p2-financial-expansion-$i"
+          done
+      - name: Execute first bounded financial expansion batch
+        run: |
+          python -m unittest tests.test_p2_financial_expansion_execute -v
+          python -m collector.p2_financial_expansion_execute --plan p2-financial-expansion-plan.json --aggregate p2-refresh-aggregate.json --ledger p2-financial-evidence-ledger.json --out p2-financial-expansion-1
+      - name: Close out 100 issuer financial pilot with pinned evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m unittest tests.test_p2_financial_pilot_closeout -v
+          gh api repos/${{ github.repository }}/actions/artifacts/15349326496/zip > pinned-financial-expansion-all.zip
+          python -m collector.p2_financial_pilot_closeout --plan p2-financial-expansion-plan.json --ledger p2-financial-expanded-ledger.json --archive pinned-financial-expansion-all.zip --out p2-financial-pilot-closeout
+      - name: Inspect unresolved statement layouts from pinned originals
+        run: |
+          python -m collector.p2_financial_pending_layouts --ledger p2-financial-pilot-closeout/ledger.json --archives pinned-financial.zip pinned-financial-2.zip pinned-financial-3.zip pinned-financial-expansion-1.zip pinned-financial-expansion-all.zip --out p2-financial-pending-layouts.json
+      - name: Retry only missing financial originals
+        run: |
+          python -m collector.p2_financial_gap_retry --plan p2-financial-expansion-plan.json --ledger p2-financial-pilot-closeout/ledger.json --gaps p2-financial-pilot-closeout/gaps.json --out p2-financial-gap-retry
+      - name: Reconcile all pinned financial originals and replay full pilot offline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15354761604/zip > pinned-financial-retry-1.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15354722066/zip > pinned-financial-retry-2.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15355681987/zip > pinned-financial-compat.zip
+          python -m collector.p2_financial_full_replay --plan p2-financial-expansion-plan.json --ledger p2-financial-pilot-closeout/ledger.json --archives pinned-financial.zip pinned-financial-2.zip pinned-financial-3.zip pinned-financial-expansion-1.zip pinned-financial-expansion-all.zip pinned-financial-retry-1.zip pinned-financial-retry-2.zip pinned-financial-compat.zip --out p2-financial-full-replay
+      - name: Reconcile first fourteen scale batches from immutable archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15358999889/zip > pinned-scale-1-2.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15364556088/zip > pinned-scale-3-6.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15365473425/zip > pinned-scale-7-10.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15367645214/zip > pinned-scale-11-14.zip
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from collector.p2_financial_scale_ledger import run
+          r=run(Path("pinned-scale-1-2.zip"),extra=[(Path("pinned-scale-3-6.zip"),"ce2e24169c30415725ce61a62f038e0b3f32091f4a6b85d8c90785e07b487dea",(3,4,5,6)),(Path("pinned-scale-7-10.zip"),"a31a86529183d049d043a4a6d01766714205aabeed517173eb802e1321412f98",(7,8,9,10)),(Path("pinned-scale-11-14.zip"),"8ac82de810af69b3313cff7fd2c8b14367a75847d76e0c8e6663c3cd19f89a6a",(11,12,13,14))])
+          assert r["completed_batches"]==list(range(1,15))
+          assert r["attempted_issuers"]==380
+          assert r["unique_pdf_issuers"]==324 and r["unique_value_issuers"]==197
+          Path("p2-financial-scale-ledger.json").write_text(json.dumps(r,indent=2))
+          print("P2_FINANCIAL_SCALE_LEDGER:",json.dumps({k:v for k,v in r.items() if k not in ("records","unattempted")}))
+          PY
+      - name: Plan 500 issuer expansion and execute final six bounded batches
+        run: |
+          python -m unittest tests.test_p2_financial_scale_plan tests.test_p2_financial_scale_execute -v
+          python -m collector.p2_financial_scale_plan --aggregate p2-refresh-aggregate.json --pilot-plan p2-financial-expansion-plan.json --ledger p2-financial-full-replay/ledger.json --out p2-financial-scale-plan.json
+          for i in 15 16 17 18 19 20; do
+            python -m collector.p2_financial_scale_execute --plan p2-financial-scale-plan.json --aggregate p2-refresh-aggregate.json --pilot-plan p2-financial-expansion-plan.json --ledger p2-financial-full-replay/ledger.json --batch-index "$i" --out "p2-financial-scale-$i"
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: p2-gap-recovery
+          path: |
+            p2-gap-recovery.json
+            p2-full-refresh-manifest.json
+            p2-refresh-checkpoint.json
+            p2-batch-*/
+            p2-refresh-aggregate.json
+            p2-gap-disposition.json
+            p2-effective-universe.json
+            p2-technical-score.json
+            p2-fundamental-contract.json
+            p2-financial-pilot/
+            p2-financial-index/
+            p2-financial-discovery/
+            p2-financial-extract-check.json
+            p2-financial-parser-diagnostics.json
+            p2-financial-offline-replay.json
+            p2-financial-evidence-ledger.json
+            p2-financial-expansion-plan.json
+            p2-financial-expansion-1/
+            p2-financial-expanded-ledger.json
+            p2-financial-pilot-closeout/
+            p2-financial-gap-retry/
+            p2-financial-pending-layouts.json
+            p2-financial-full-replay/
+            p2-financial-scale-plan.json
+            p2-financial-scale-ledger.json
+            p2-financial-scale-*/
+            p2-financial-expansion-2/
+            p2-financial-expansion-3/
+            p2-financial-expansion-4/
+            p2-financial-batch/
+            p2-short-signal-replay.json
+            p2-short-horizon-proxy.json
+            p2-short-risk-proxy.json
+            p2-short-parameter-grid.json
+            p2-holdout-protocol.json
+            p2-alternative-signals.json
+            p2-alternative-risk-attribution.json
+            p2-pullback-filters.json
+            p2-short-trend-strata.json
+            p2-medium-proxy.json
+            p2-medium-risk-path.json
+            p2-medium-budget-proxy.json
+            p2-gap-extension/
+            p2-residual-risk/
+          if-no-files-found: error

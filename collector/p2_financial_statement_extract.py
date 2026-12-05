@@ -1,0 +1,484 @@
+"""Conservative extraction of consolidated cumulative statement rows; not PIT proof."""
+import re,unicodedata
+from decimal import Decimal
+NUM=re.compile(r"(?<![\w.,])[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?(?![\d.,])")
+LABELS={"revenue":("营业收入","其中:营业收入","其中：营业收入"),"net_profit":("五、净利润","四、净利润","三、净利润","净利润"),"operating_cash_flow":("经营活动产生的现金流量净额","经营活动产生/(使用)的现金流量净额"),"assets":("资产总计",),"liabilities":("负债合计",)}
+# Match the complete accounting label, including only the known explanatory suffix.
+PROFIT_LABEL=re.compile(r"""净利润(?:\((?:净亏损|亏损|损失)以?[“”"‘’']?(?:[-−—–]|\(\))[”"’']?(?:号填列|列示)\))?""")
+PROFIT_PREFIXES=tuple("净利润("+loss+"以"+q1+dash+q2+"号填列)" for loss in ("净亏损","亏损","损失") for q1,q2 in (("",""),("“","”"),("”","”"),('"','"'),("‘","’"),("'","'")) for dash in ("-","−","—","–","()"))
+HEADINGS={"balance":"合并资产负债表","income":"合并利润表","cash":"合并现金流量表"}
+def extract(text,code):
+    text=unicodedata.normalize("NFKC",text)
+    compact=re.sub(r"\s+","",text)
+    # ICBC's pinned A-share cover uses Chinese numeral year, not a
+    # different accounting period. Require the observed cover identity.
+    cover=re.sub(r"\s+","",text[:5000])
+    icbc=code=="sh.601398" and bool(re.search(r"证券代码[:：]601398证券简称[:：]工商银行中国工商银行股份有限公司二〇二六年第三季度报告\(A股\)",cover))
+    if code[-6:] not in compact or not (icbc or any(x in compact for x in ("2026年第三季度报告","2026年三季度报告"))):raise ValueError("wrong report identity")
+    lines=text.splitlines();sections={};active=None;section_titles={}
+    # Only exclude the explicit year-opening adjustment appendix after all
+    # three consolidated statements. A matching three-column adjustment
+    # header is required; never choose the first of two competing reports.
+    adjustment_title=re.compile(r"\(三\)2026年起首次执行新会计准则或准则解释等涉及调整首次执行当年年初的财务报表")
+    adjustment_header=re.compile(r"项目2025年12月31日2026年1月1日调整数")
+    cut=[]
+    for i,line in enumerate(lines):
+        if not adjustment_title.fullmatch(re.sub(r"\s+","",line)):continue
+        for j in range(i+1,min(i+80,len(lines))):
+            if re.sub(r"\s+","",lines[j])!="合并资产负债表":continue
+            if any(adjustment_header.fullmatch(re.sub(r"\s+","",h)) for h in lines[j+1:j+8]):
+                # Reject if another consolidated title intervenes.
+                if not any(re.fullmatch(r"(?:合并(?:年初到报告期末)?)(?:资产负债表|利润表|现金流量表)",re.sub(r"\s+","",h)) for h in lines[i+1:j]):
+                    cut.append(i)
+            break
+    if len(cut)==1:
+        prefix=lines[:cut[0]]
+        tail=lines[cut[0]:]
+        # Only the observed opening-balance appendix is eligible. Do not
+        # discard subsequent consolidated income/cash flow statements.
+        if not any(re.fullmatch(r"(?:[一二三四五六七八九十\d]+[、.]?)?合并(?:年初到报告期末)?(?:利润表|现金流量表)",re.sub(r"\s+","",h)) for h in tail):
+            lines=prefix
+    def analysis_header(header_lines):
+        # Explicit comparative columns, not commentary text or numeric rows.
+        rates=r"(?:变动率|变动比率|变动比例|变动幅度|增减幅度|波动比例|增减率|变化率|同比增减)"
+        reasons=r"(?:主要变动原因说明|变动原因说明|变动原因|主要原因|变动说明|原因分析|原因$)"
+        labels=r"(?:报表项目|科目名称|主要财务指标|项目|科目|资产)"
+        for i,h in enumerate(header_lines):
+            for width in (1,2,3):
+                parts=header_lines[i:i+width]
+                if len(parts)!=width or any(re.search(r"\d[,.]\d{2}|\d%",p) for p in parts):continue
+                s="".join(parts)
+                if len(s)>=160 or not re.search(labels,s):continue
+                if re.search(rates,s) and (re.search(reasons,s) or "变动金额" in s):return True
+                # Observed percentage-only comparative tables. Require the
+                # exact period pair plus explicit comparative column.
+                if width==3:
+                    p0,p1,p2=parts
+                    if p1.startswith("项目") and ((p0=="本报告期比期初增减" and p2=="(%)" and p1=="项目2026年9月30日2026年1月1日") or (p0=="本报告期比上年同期" and p2=="增减(%)" and p1=="项目2026年1-9月2025年1-9月")):return True
+                    if p0=="本报告期末比" and p2=="上年度末增减" and p1 in ("科目2026年9月30日2025年12月31日说明","科目2026年1-9月2025年1-9月说明"):return True
+
+                # Exact split change-rate header, with explicit amount and reason.
+                if width==3 and parts[0]=="变动幅" and parts[2]=="度" and "变动金额" in parts[1] and "变动原因" in parts[1]:return True
+        return False
+    # A management discussion can reuse all three statement titles.
+    # Exclude earlier titles only when their local header explicitly has
+    # both change-rate and change-reason columns and a unique formal
+    # quarterly statement chapter follows.
+    compact_lines=[re.sub(r"\s+","",line) for line in lines]
+    chapter=[i for i,s in enumerate(compact_lines) if re.fullmatch(r"[一二三四五六七八九十]+、季度财务报表",s)]
+    if len(chapter)==1:
+        boundary=chapter[0]
+        title_pattern=r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.]?)?合并(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)"
+        earlier=[i for i,s in enumerate(compact_lines[:boundary]) if re.fullmatch(title_pattern,s)]
+        later=[s for s in compact_lines[boundary+1:] if re.fullmatch(title_pattern,s)]
+        if earlier and all(analysis_header(compact_lines[i+1:min(i+12,earlier[k+1] if k+1<len(earlier) else boundary)]) for k,i in enumerate(earlier)) and all(any(s.endswith(v) or s.endswith(v.replace("合并","合并年初到报告期末")) for s in later) for v in HEADINGS.values()):
+            lines=lines[boundary+1:]
+    # A numbered section title may precede the actual title with only
+    # the exact report issuer name between them. Infer that name only
+    # from an unambiguous report identity line, never arbitrary prose.
+    issuers=set()
+    for line in text.splitlines():
+        m=re.fullmatch(r"(.{2,80}?(?:股份有限公司|有限责任公司|有限公司))2026年(?:第三季度|三季度)报告",re.sub(r"\s+","",line))
+        if m:issuers.add(m.group(1))
+    if len(issuers)==1:
+        issuer=next(iter(issuers))
+        skip=set()
+        for i,line in enumerate(lines):
+            s=re.sub(r"\s+","",line)
+            m=re.fullmatch(r"\d+[、.](合并(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表))",s)
+            if not m:continue
+            title=m.group(1).replace("年初到报告期末","")
+            for j in range(i+1,min(i+7,len(lines))):
+                if re.sub(r"\s+","",lines[j])!=title:continue
+                between=[re.sub(r"\s+","",x) for x in lines[i+1:j] if x.strip()]
+                if between==[issuer]:skip.add(i)
+                break
+        lines=[line for i,line in enumerate(lines) if i not in skip]
+    for i,line in enumerate(lines):
+        s=re.sub(r"\s+","",line)
+        # Pinned Ping An Bank original labels separate statements without
+        # a parent-company prefix. Require the observed issuer, date,
+        # currency and exact period columns, not the bare title alone.
+        separate={
+            "balance":("资产负债表","2026年9月30日",r"资产2026年9月30日2025年12月31日"),
+            "income":("利润表","2026年1-9月",r"项目2026年7[-—–]9月2025年7[-—–]9月2026年1[-—–]9月2025年1[-—–]9月"),
+            "cash":("现金流量表","2026年1-9月",r"项目2026年1[-—–]9月2025年1[-—–]9月"),
+        }.get(active)
+        if code=="sz.000001" and separate and s==separate[0]:
+            before=[re.sub(r"\s+","",x) for x in lines[max(0,i-3):i] if x.strip()]
+            after=[re.sub(r"\s+","",x) for x in lines[i+1:i+7] if x.strip()]
+            if (before and before[-1]=="平安银行股份有限公司"
+                and len(after)>=3 and after[0]==separate[1]
+                and after[1] in ("货币单位:人民币百万元","货币单位：人民币百万元")
+                and re.fullmatch(separate[2],after[2])):
+                active=None
+                continue
+        heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"+(v if k=="balance" else v.replace("合并","合并(?:年初到报告期末)?")),s)),None)
+        # Exact CAS-qualified ICBC statement headings and continuations.
+        if icbc:
+            qualified=next((k for k,v in HEADINGS.items() if re.fullmatch(v+r"[-–—]按中国会计准则编制(?:\(续\))?",s)),None)
+            if qualified:
+                if s.endswith("(续)"):
+                    if active!=qualified or qualified not in sections:raise ValueError("unverified ICBC continuation")
+                    continue
+                heading=qualified
+            if re.fullmatch(r"(?:本行|银行|母公司)(?:资产负债表|利润表|现金流量表)[-–—]按中国会计准则编制(?:\(续\))?",s):
+                active=None
+                continue
+        # Exact dated consolidated headings observed in the 2026 Q3
+        # originals. Do not accept quarterly-only or mixed company tables.
+        dated=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:\([一二三四五六七八九十]+\))?"+("截至2026年9月30日和2025年12月31日的" if k=="balance" else "2026年1-9月和2025年1-9月的")+v,s)),None)
+        if dated:heading=dated
+        # Explicit mixed group/company titles require a verified four-column
+        # ownership and date header before any values may be extracted.
+        mixed=next((k for k,v in HEADINGS.items() if re.fullmatch(
+            r"合并及(?:银行|公司|母公司)"+v[2:]+r"(?:\(未经审计\))?(?:\(续\))?",s)),None)
+        if mixed:
+            if s.endswith("(续)"):
+                if active!=mixed or mixed not in sections or not section_titles[mixed].startswith("合并及"):
+                    raise ValueError("unverified mixed continuation")
+                continue
+            heading=mixed
+        # Observed standalone consolidated titles with explicit audit
+        # qualifiers or cumulative periods. Do not accept mixed group/bank
+        # tables, bare titles, continuation pages, or quarterly-only titles.
+        # Exact Shenzhen inline-unit title from the pinned 000822 report.
+        # Preserve the unit as header evidence rather than deleting it.
+        inline=next((k for k,v in HEADINGS.items() if re.fullmatch(r"\d+[.、]合并年初到报告期末"+v[2:]+r"单位:元",s)),None) if code=="sz.000822" else None
+        if inline and inline in ("income","cash"):
+            if inline in sections:raise ValueError("duplicate consolidated section")
+            active=inline;sections[active]=["单位:元"];section_titles[active]="合并年初到报告期末"+HEADINGS[inline][2:]
+            continue
+        if not heading:
+            for k,v in HEADINGS.items():
+                numbered=r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"
+                if re.fullmatch(numbered+r"(?:未经审计"+v+"|"+v+r"\(未经审计\))",s):
+                    heading=k
+                    break
+                if k=="income" and re.fullmatch(numbered+v+r"\(年初至本季度\)",s):
+                    heading=k
+                    break
+                if k in ("income","cash") and re.fullmatch(numbered+v+r"2026年1[-—–]9月",s):
+                    heading=k
+                    break
+        # Explicit standalone unaudited statements end consolidated scope.
+        if active and re.fullmatch(r"未经审计(?:资产负债表|利润表|现金流量表)",s):
+            active=None
+            continue
+        if active and re.fullmatch(r"(?:\([一二三四五六七八九十]+\))?(?:截至2026年9月30日和2025年12月31日的|2026年1-9月和2025年1-9月的)母公司(?:资产负债表|利润表|现金流量表)",s):
+            active=None
+            continue
+        if heading:
+            if heading in sections:
+                # A consecutive duplicate title with only whitespace between
+                # contains no statement evidence. Never discard a populated
+                # section or merge across another statement boundary.
+                if active!=heading or any(x.strip() for x in sections[heading]):
+                    raise ValueError("duplicate consolidated section")
+            active=heading;sections[active]=[];section_titles[active]=s;continue
+        if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?母公司(?:年初到报告期末)?(?:资产负债表|利润表|现金流量表)",s):active=None
+        # ICBC non-consolidated statements may have bare titles. Require
+        # the exact CAS-qualified heading and observed issuer immediately
+        # above, plus an explicit reporting period below.
+        if icbc and re.fullmatch(r"(?:资产负债表|利润表|现金流量表)[-–—]按中国会计准则编制(?:\(续\))?",s):
+            before=[re.sub(r"\s+","",x) for x in lines[max(0,i-3):i] if x.strip()]
+            after=[re.sub(r"\s+","",x) for x in lines[i+1:i+5] if x.strip()]
+            if before and before[-1]=="中国工商银行股份有限公司" and after and after[0] in ("2026年9月30日","截至2026年9月30日止九个月期间"):
+                active=None
+                continue
+        if active:sections[active].append(line)
+    if set(sections)!=set(HEADINGS):raise ValueError("missing consolidated section")
+    def row(section,key,n):
+        src=sections[section]
+        # Explicit statement units only; normalize to CNY without guessing.
+        header="".join(re.sub(r"\s+","",x) for x in src[:15])
+        units=re.findall(r"单位[:：](?:人民币)?(亿元|百万元|万元|千元|百元|元)",header)
+        # Exact currency declarations observed in the verified originals.
+        # Keep the header scope and reject conflicting declarations.
+        unit_names=r"(亿元|百万元|万元|千元|百元|元)"
+        for line in src[:15]:
+            h=re.sub(r"\s+","",line)
+            units.extend(re.findall(
+                r"\(除(?:特别|另有)注明外,(?:(?:金额单位均?为|货币单位均以|所有金额均以|以)人民币"
+                +unit_names+r"(?:列示)?|金额单位均?为人民币"+unit_names+r")\)",h
+            ))
+        # The alternation above can produce tuple captures; only retain the
+        # explicitly matched denomination, never infer from numeric size.
+        units=[next(x for x in u if x) if isinstance(u,tuple) else u for u in units]
+        units.extend(re.findall(r"单位[:：]\(人民币\)"+unit_names,header))
+        if not units or len(set(units))!=1:raise ValueError("unverified statement unit")
+        scale=Decimal({"亿元":100000000,"百万元":1000000,"万元":10000,"千元":1000,"百元":100,"元":1}[units[0]])
+        # Observed bank income statements list quarterly current/prior,
+        # then cumulative current/prior. Require the exact four-period
+        # header, never infer column order from the number of amounts.
+        four_periods = section == "income" and any(
+            re.fullmatch(r"(?:项目)?2026年7[-—–]9月2025年7[-—–]9月2026年1[-—–]9月2025年1[-—–]9月",
+                         re.sub(r"\s+","",line))
+            for line in src[:10])
+        # Exact multi-line Nanjing Bank header, observed in the pinned
+        # Q3 original. The two cumulative columns follow the quarter pair.
+        compact_header=[re.sub(r"\s+","",line) for line in src[:10] if line.strip()]
+        split_header=[
+            "年初至报告期上年年初至报告期",
+            "本期金额上期金额",
+            "项目(7-9月)(7-9月)",
+            "期末金额期末金额",
+            "(1-9月)(1-9月)",
+        ]
+        if section=="income" and any(
+            compact_header[i:i+len(split_header)]==split_header
+            for i in range(len(compact_header)-len(split_header)+1)):
+            four_periods=True
+        # Explicit split four-period headers from verified Q3 originals.
+        # Normalize the period order only, never infer it from amounts.
+        period_pair=None
+        if section=="income":
+            ph=[re.sub(r"\s+","",x).replace("—","-").replace("–","-") for x in src[:15] if x.strip()]
+            patterns=[
+                (["截至9月30日止3个月截至9月30日止9个月","2026年2025年2026年2025年"],(2,3)),
+                (["截至9月30日止截至9月30日止","项目1-9月期间7-9月期间","2026年2025年2026年2025年"],(0,1)),
+                (["合并合并","2026年2025年2026年2025年","7-9月7-9月1-9月1-9月"],(2,3)),
+                (["本期金额上期金额","项目","7-9月1-9月7-9月1-9月"],(1,3)),
+            ]
+            if icbc:
+                patterns.append((["2026年2026年2025年2025年","7至9月1至9月7至9月1至9月"],(1,3)))
+            found={pair for header,pair in patterns if any(ph[i:i+len(header)]==header for i in range(len(ph)-len(header)+1))}
+            if len(found)>1 or (four_periods and found and found!={(2,3)}):
+                raise ValueError("conflicting income period headers")
+            if found:period_pair=next(iter(found))
+        mixed_layout=section_titles.get(section,"").startswith("合并及")
+        group_pair=False
+        mixed_pair=(0,1)
+        mixed_width=4
+        if mixed_layout:
+            # Limit recognition to the observed ownership and period pairs.
+            hs=[re.sub(r"\s+","",x).replace("—","-").replace("–","-") for x in src[:15] if x.strip()]
+            owners=any(re.fullmatch(r"(?:本集团|集团)(?:本银行|本行|本公司|公司|母公司)|合并合并公司公司",x) for x in hs)
+            period=r"2026年9月30日2025年12月31日" if section=="balance" else r"2026年1-9月2025年1-9月"
+            dates=any(re.fullmatch(r"(?:项目|资产)?"+period+period,x) for x in hs)
+            # Exact split year/date layouts observed in the bank originals.
+            # Match adjacent ownership/year/date rows, not numeric values.
+            years=r"(?:项目)?2026年2025年2026年2025年"
+            balance_dates=r"9月30日12月31日9月30日12月31日"
+            cumulative_dates=r"(?:项目)?(?:1-9月){4}"
+            owner_pattern=r"(?:本集团|集团)(?:本银行|本行)"
+            if code in ("sh.600016","sh.601166","sh.601169","sh.601916","sh.601939","sh.601988"):
+                if code=="sh.601988":owner_pattern=r"中国银行集团中国银行"
+                for j,h in enumerate(hs):
+                    if not re.fullmatch(owner_pattern,h):continue
+                    tail=hs[j+1:j+6]
+                    if section=="balance" and len(tail)>=2 and re.fullmatch(years,tail[0]) and re.fullmatch(balance_dates,tail[1]):
+                        dates=True;owners=True
+                    if section!="balance":
+                        direct=any(re.fullmatch(years,x) and k+1<len(tail) and re.fullmatch(cumulative_dates,tail[k+1]) for k,x in enumerate(tail))
+                        nine_month=r"截至9月30日止(?:9|九)个月(?:期间)?"
+                        reverse=len(tail)>=2 and re.fullmatch(nine_month+nine_month,tail[0]) and re.fullmatch(years,tail[1])
+                        explicit=any(re.fullmatch(r"2026年1-9月|截至2026年9月30日止(?:9|九)个月(?:期间)?",x) for x in hs[:j])
+                        # The title-level period is corroborated by the
+                        # explicit four year columns and group ownership.
+                        scoped=explicit and bool(tail) and re.fullmatch(years,tail[0]) and not any(re.search(r"7[-至]9月|三个月|3个月",x) for x in tail[:2])
+                        if direct or reverse or scoped:
+                            dates=True;owners=True
+            # Bank of China explicitly lists eight income columns:
+            # group quarter pair, group cumulative pair, then bank pairs.
+            if code=="sh.601988" and section=="income":
+                expected=["中国银行集团中国银行","2026年2025年2026年2025年2026年2025年2026年2025年","7-9月7-9月1-9月1-9月7-9月7-9月1-9月1-9月"]
+                if any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
+                    owners=dates=True
+                    mixed_pair=(2,3)
+                    mixed_width=8
+            # Lanzhou Bank groups ownership within each explicit period.
+            if code=="sz.001227":
+                ownership=r"(?:项目)?本集团本行本集团本行"
+                period_header=r"期末余额上期期末余额" if section=="balance" else r"2026年1-9月2025年1-9月"
+                if any(re.fullmatch(period_header,hs[j]) and j+1<len(hs) and re.fullmatch(ownership,hs[j+1]) for j in range(len(hs))):
+                    owners=dates=True
+                    mixed_pair=(0,2)
+            # Midea cash-flow header splits the final two month suffixes
+            # across lines. Require the exact observed order and owner row.
+            if code=="sz.000333" and section=="cash":
+                expected=["2026年1-92025年1-9","2026年1-9月2025年1-9月","项目月月","合并合并公司公司"]
+                if any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
+                    owners=dates=True
+            group_pair=owners and dates
+            if not group_pair or four_periods or period_pair is not None:
+                raise ValueError("unverified mixed statement columns")
+        hits=[]
+        total_revenue_hits=[]
+        pending=None
+        for i,line in enumerate(src):
+            # A wrapped ownership sub-row is not consolidated net profit.
+            # Exclude only an explicit preceding ownership label; do not
+            # suppress other duplicate totals.
+            if key=="net_profit" and i>0:
+                previous=re.sub(r"\s+","",src[i-1])
+                current=re.sub(r"\s+","",line)
+                if re.fullmatch(r"(?:\d+[.、])?归属于母公司(?:股东|所有者)的",previous) and current.startswith("净利润"):
+                    pending=None
+                    continue
+            # Observed three-line layout: label prefix, both ordered
+            # numeric columns on the same line, then exact label suffix.
+            # Do not infer the order of values split across different lines.
+            if key=="net_profit" and i+2<len(src):
+                prefix=re.sub(r"\s+","",line)
+                prefix=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",prefix)
+                tail=re.sub(r"\s+","",src[i+2])
+                middle=src[i+1].strip()
+                tokens=list(NUM.finditer(middle))
+                if not mixed_layout and period_pair is None and prefix.startswith("净利润(") and not PROFIT_LABEL.fullmatch(prefix) and PROFIT_LABEL.fullmatch(prefix+tail) and len(tokens)==n and not NUM.sub("",middle).strip() and all(len(middle[a.end():b.start()])>=2 for a,b in zip(tokens,tokens[1:])):
+                    hits.append([format(Decimal(t.group().replace(",","").replace("−","-"))*scale,".2f") for t in tokens])
+                    pending=None
+                    continue
+            # Separate exact row label from numeric columns; permit explicit
+            # accounting numbering and a known profit/loss explanatory suffix.
+            # Strip only a known accounting item number, not a data column.
+            line=re.sub(r"^\s*\d+[、.]\s*(?=[\u4e00-\u9fff])","",line)
+            m=NUM.search(line)
+            if not m:
+                label=re.sub(r"\s+","",line)
+                label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
+                if key=="net_profit":
+                    joined=(pending or "")+label
+                    if any(x.startswith(joined) for x in PROFIT_PREFIXES) and joined!="净利润":
+                        pending=joined;continue
+                pending=label if label in ("营业收入","其中:营业收入","净利润","经营活动产生的现金流量净额","资产总计","负债合计") else None
+                continue
+            label=re.sub(r"\s+","",line[:m.start()])
+            if key=="net_profit" and label.endswith("("):label=label[:-1]
+            if pending is not None and (not label or (key=="net_profit" and PROFIT_LABEL.fullmatch(pending+label))):label=pending+label
+            if key=="net_profit" and pending and not PROFIT_LABEL.fullmatch(label) and label==pending and i+1<len(src):
+                tail=re.sub(r"\s+","",src[i+1])
+                if PROFIT_LABEL.fullmatch(label+tail):label+=tail
+            if key=="net_profit" and i+1<len(src):
+                bare=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
+                tail=re.sub(r"\s+","",src[i+1])
+                if not PROFIT_LABEL.fullmatch(bare) and PROFIT_LABEL.fullmatch(bare+tail):label=bare+tail
+            # Some originals wrap the final explanatory suffix across a
+            # page break. Require an exact bounded suffix and two complete
+            # amounts on the original row; never infer split amount columns.
+            if key=="net_profit" and not mixed_layout and period_pair is None and not four_periods:
+                bare=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
+                if bare.startswith("净利润(") and not PROFIT_LABEL.fullmatch(bare):
+                    suffixes=[]
+                    for nxt in src[i+1:i+8]:
+                        tail=re.sub(r"\s+","",nxt)
+                        if not tail or re.fullmatch(r"\d+/\d+",tail):
+                            continue
+                        if PROFIT_LABEL.fullmatch(bare+tail):
+                            suffixes.append(tail)
+                        break
+                    payload=line[m.start():]
+                    nums=list(NUM.finditer(payload))
+                    if len(suffixes)==1 and len(nums)==2 and not NUM.sub("",payload).strip() and len(payload[nums[0].end():nums[1].start()])>=2:
+                        label=bare+suffixes[0]
+            pending=None
+            label=re.sub(r"^(?:[一二三四五六七八九十]+、|\d+[.、])","",label)
+            if key=="net_profit":
+                label="净利润" if PROFIT_LABEL.fullmatch(label) or (icbc and label=="本期净利润") else label
+            # Fallback for financial-sector statements that disclose only
+            # an explicit operating revenue total. Never override a unique
+            # ordinary revenue row or choose among competing totals.
+            if key=="revenue" and (label=="营业总收入" or (code=="sh.601318" and label=="营业收入合计")):
+                vals=NUM.findall(line[m.start():])
+                if group_pair and len(vals)==mixed_width and not re.search(r"[()]",line[m.start():]):
+                    vals=[vals[j] for j in mixed_pair]
+                elif mixed_layout:
+                    continue
+                elif period_pair is not None or four_periods:
+                    if len(vals)!=4 or re.search(r"[()]",line[m.start():]):continue
+                    pair=period_pair or (2,3)
+                    vals=[vals[j] for j in pair]
+                if len(vals)==n:
+                    total_revenue_hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
+                continue
+            if code=="sh.601166" and key=="operating_cash_flow" and group_pair and label=="经营活动(使用)/产生的现金流量净额(":
+                payload="("+line[m.start():]
+                tok=r"(?:\((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?\)|[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)"
+                match=re.fullmatch(r"\s*("+tok+r")\s{2,}("+tok+r")\s{2,}("+tok+r")\s{2,}("+tok+r")\s*",payload)
+                if match:
+                    vals=[("-"+v[1:-1]) if v.startswith("(") else v for v in match.groups()]
+                    hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals[:2]])
+                continue
+            if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
+            vals=NUM.findall(line[m.start():])
+            if code=="sh.601988" and section=="cash" and key=="operating_cash_flow" and group_pair and mixed_width==4 and mixed_pair==(0,1):
+                # Validate all four signed tokens, including the bank-only
+                # negative value, before selecting the consolidated pair.
+                tok=r"(?:\((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?\)|[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)"
+                match=re.fullmatch(r"\s*("+tok+r")\s{2,}("+tok+r")\s{2,}("+tok+r")\s{2,}("+tok+r")\s*",line[m.start():])
+                if match:
+                    signed=[("-"+v[1:-1]) if v.startswith("(") else v for v in match.groups()]
+                    hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in signed[:2]])
+                continue
+            if group_pair:
+                if len(vals)==mixed_width and not re.search(r"[()]",line[m.start():]):
+                    hits.append([format(Decimal(vals[j].replace(",","").replace("−","-"))*scale,".2f") for j in mixed_pair])
+            elif period_pair is not None:
+                if len(vals)==4 and not re.search(r"[()]",line[m.start():]):
+                    hits.append([format(Decimal(vals[j].replace(",","").replace("−","-"))*scale,".2f") for j in period_pair])
+            elif four_periods:
+                if len(vals)==4 and not re.search(r"[()]",line[m.start():]):
+                    hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals[2:]])
+            elif len(vals)==n:
+                payload=line[m.start():]
+                if key=="net_profit" and line[:m.start()].rstrip().endswith("("):
+                    payload="("+payload
+                if "(" in payload or ")" in payload:
+                    if key!="net_profit":continue
+                    tok=r"(?:\((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?\)|[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)"
+                    match=re.fullmatch(r"\s*("+tok+r")\s{2,}("+tok+r")\s*",payload)
+                    if not match:continue
+                    vals=[("-"+v[1:-1]) if v.startswith("(") else v for v in match.groups()]
+                hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals])
+        if key=="revenue" and not hits and len(total_revenue_hits)==1:
+            # Require explicit current/prior cumulative year headers.
+            h="".join(re.sub(r"\s+","",x) for x in src[:10])
+            explicit_year_pair=re.search(r"2026年(?:前三季度|1[-—–]9月).*2025年(?:前三季度|1[-—–]9月)",h)
+            # Observed Shenzhen format: a cumulative consolidated title
+            # explicitly defines the scope of the two generic amount columns.
+            # Require an exact header line before the revenue row.
+            cumulative_title=bool(re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?合并年初到报告期末利润表",section_titles.get("income","")))
+            generic_pair=any(re.fullmatch(r"项目本期发生额上期发生额",re.sub(r"\s+","",line)) for line in src[:10])
+            # The pinned Shaanxi trust Q3 original uses a generic pair.
+            # Verify the unique summary row against the consolidated total
+            # and its year-on-year change, not the quarterly amount.
+            summary_verified=False
+            if code=="sz.000563" and generic_pair and scale==Decimal(1):
+                summary_lines=[re.sub(r"\s+","",x) for x in text.splitlines()[:150] if x.strip()]
+                summary_header=["本报告期比上年同年初至报告期末比",
+                                "本报告期年初至报告期末",
+                                "期增减上年同期增减"]
+                summary_rows=[]
+                for j in range(3,len(summary_lines)):
+                    if summary_lines[j-3:j]!=summary_header:continue
+                    m=re.fullmatch(r"营业收入\(元\)([-\d,]+\.\d{2})([-\d]+\.\d{2})%([-\d,]+\.\d{2})([-\d]+\.\d{2})%",summary_lines[j])
+                    if m:summary_rows.append(m.groups())
+                if len(summary_rows)==1:
+                    _,_,cumulative,rate=summary_rows[0]
+                    current,prior=map(Decimal,total_revenue_hits[0])
+                    if prior>0:
+                        delta=(current/prior-1)*100
+                        summary_verified=(current==Decimal(cumulative.replace(",",""))
+                                          and delta.quantize(Decimal("0.01"))==Decimal(rate))
+            bank_total_verified=False
+            if code=="sh.601169" and group_pair and scale==Decimal(1000000):
+                ph=[re.sub(r"\s+","",x).replace("—","-").replace("–","-") for x in src[:15] if x.strip()]
+                expected=["本集团本行","2026年2025年2026年2025年","项目","前三季度前三季度前三季度前三季度","(1-9月)(1-9月)(1-9月)(1-9月)"]
+                if any(ph[j:j+len(expected)]==expected for j in range(len(ph)-len(expected)+1)):
+                    current,prior=map(Decimal,total_revenue_hits[0])
+                    matches=[]
+                    for line in text.splitlines()[:150]:
+                        m=re.fullmatch(r"\s*营业收入\s{2,}([\d,]+)\s{2,}([\d,]+)\s{2,}[-\d.]+\s{2,}([\d,]+)\s{2,}([\d,]+)\s{2,}[-\d.]+\s*",line)
+                        if m:matches.append(tuple(Decimal(v.replace(",",""))*scale for v in m.groups()[2:]))
+                    bank_total_verified=matches==[(current,prior)]
+            if explicit_year_pair or period_pair is not None or four_periods or (cumulative_title and generic_pair) or summary_verified or bank_total_verified:
+                hits=total_revenue_hits
+        # ICBC repeats consolidated profit in the comprehensive income
+        # continuation and cash flow in the reconciliation appendix.
+        # Only identical complete pairs in this verified layout may coalesce.
+        if icbc and key in ("net_profit","operating_cash_flow") and len(hits)==2 and hits[0]==hits[1]:
+            hits=hits[:1]
+        if len(hits)!=1:raise ValueError("ambiguous/missing row "+key)
+        return hits[0]
+    rev=row("income","revenue",2);profit=row("income","net_profit",2);cash=row("cash","operating_cash_flow",2);assets=row("balance","assets",2);debt=row("balance","liabilities",2)
+    return dict(revenue=rev[0],prior_revenue=rev[1],net_profit=profit[0],prior_net_profit=profit[1],operating_cash_flow=cash[0],assets=assets[0],liabilities=debt[0])

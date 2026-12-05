@@ -1,0 +1,46 @@
+name: P2 financial remaining missing retry (NO TRADES)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_remaining_missing_retry.py'
+      - '.github/workflows/p2-financial-remaining-missing-retry.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - group: '1-2'
+            batches: '1 2'
+          - group: '3-4'
+            batches: '3 4'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Recover audited missing reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BATCHES: ${{ matrix.batches }}
+        run: |
+          python -m unittest collector.p2_financial_source_quarantine_test
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15673404647/zip > baseline.zip
+          for i in $BATCHES; do
+            python -m collector.p2_financial_remaining_missing_retry --archive baseline.zip --batch-index "$i" --out "p2-financial-remaining-missing-retry-$i"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-remaining-missing-retry-${{ matrix.group }}
+          path: p2-financial-remaining-missing-retry-*/
+          if-no-files-found: error

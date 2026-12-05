@@ -1,0 +1,30 @@
+name: P2 financial scale repair ledger (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_scale_repair_ledger.py'
+      - '.github/workflows/p2-financial-scale-repair-ledger.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Merge pinned repair evidence without changing existing values
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15440320936/zip > base.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15441115705/zip > repair.zip
+          python -m collector.p2_financial_scale_repair_ledger --base base.zip --repair repair.zip --out repaired-ledger
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-scale-repair-ledger
+          path: repaired-ledger/
+          if-no-files-found: error

@@ -1,0 +1,33 @@
+name: P2 financial 2000 issuer retry ledger (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_2000_retry_ledger.py'
+      - '.github/workflows/p2-financial-2000-retry-ledger.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify original evidence and deduplicate both recovery passes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15446376005/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15445728852/zip > retry1.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15446970829/zip > retry2.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15446842028/zip > retry3.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15446222978/zip > retry4.zip
+          python -m collector.p2_financial_2000_retry_ledger --baseline baseline.zip --scope baseline.zip --archives retry1.zip retry2.zip retry3.zip retry4.zip --out retry-ledger
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-2000-retry-ledger
+          path: retry-ledger/
+          if-no-files-found: error

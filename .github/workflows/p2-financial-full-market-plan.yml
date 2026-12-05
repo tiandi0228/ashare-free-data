@@ -1,0 +1,31 @@
+name: P2 financial full market plan (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_full_market_plan.py'
+      - '.github/workflows/p2-financial-full-market-plan.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify immutable baseline and exact remaining universe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15358999889/zip > universe.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15444512481/zip > prior-plan.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15449911741/zip > baseline.zip
+          python -m collector.p2_financial_full_market_plan --universe universe.zip --prior-plan prior-plan.zip --baseline baseline.zip --out p2-financial-full-market-plan.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-full-market-plan
+          path: p2-financial-full-market-plan.json
+          if-no-files-found: error

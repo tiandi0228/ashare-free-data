@@ -1,0 +1,31 @@
+name: P2 financial quarantine PDF diagnostic (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_quarantine_pdf_diagnostic.py'
+      - '.github/workflows/p2-financial-quarantine-pdf-diagnostic.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Diagnose verified quarantined PDF bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15680263869/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15679178009/zip > originals.zip
+          python -m collector.p2_financial_quarantine_pdf_diagnostic --baseline baseline.zip --archive originals.zip --out p2-quarantine-pdf-diagnostic.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-quarantine-pdf-diagnostic
+          path: p2-quarantine-pdf-diagnostic.json
+          if-no-files-found: error
