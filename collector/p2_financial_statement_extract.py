@@ -300,6 +300,19 @@ def extract(text,code):
                 expected=["2026年1-92025年1-9","2026年1-9月2025年1-9月","项目月月","合并合并公司公司"]
                 if any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
                     owners=dates=True
+            # Zheshang: explicitly paired cumulative periods over two lines.
+            if code=="sh.601916" and section in ("income","cash"):
+                expected=["本集团本行","自1月1日至自1月1日至","9月30日止期间9月30日止期间","2026年2025年2026年2025年"]
+                if any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
+                    owners=dates=True
+            # CCB: group cumulative pair precedes group quarter pair;
+            # the bank-only columns repeat both periods.
+            if code=="sh.601939" and section=="income":
+                expected=["本集团本行","截至自7月1日截至自7月1日","9月30日止九个月至9月30日止三个月9月30日止九个月至9月30日止三个月","2026年2025年2026年2025年2026年2025年2026年2025年"]
+                if any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
+                    owners=dates=True
+                    mixed_pair=(0,1)
+                    mixed_width=8
             group_pair=owners and dates
             if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
