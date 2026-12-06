@@ -76,8 +76,16 @@ def run(baseline,paths,latest=False):
                     if str(e) in ("missing consolidated section","wrong report identity","duplicate consolidated section","unverified statement unit","unverified mixed statement columns"):
                         lines=unicodedata.normalize("NFKC",t).splitlines()
                         rec["identity_context"]=[x[:240] for x in lines[:35] if x.strip()]
+                        # A bare statement title is not proof of group scope.
+                        # Retain explicit scope declarations for review, not
+                        # as an automatic admission rule.
+                        rec["scope_declarations"]=[
+                            dict(line=i+1,row=line[:300],before=[x[:300] for x in lines[max(0,i-2):i]],after=[x[:300] for x in lines[i+1:i+4]])
+                            for i,line in enumerate(lines)
+                            if re.search(r"无子公司|没有子公司|不存在子公司|未设立子公司|不编制合并|无需编制合并|无合并报表|合并范围|纳入合并|母公司财务报表|母公司报表|合并财务报表|本公司财务报表",re.sub(r"\s+","",line))
+                        ][:40]
                         rec["statement_title_candidates"]=[
-                            dict(line=i+1,title=line[:240],after=[x[:240] for x in lines[i+1:i+7]])
+                            dict(line=i+1,title=line[:240],before=[x[:240] for x in lines[max(0,i-5):i]],after=[x[:240] for x in lines[i+1:i+19]])
                             for i,line in enumerate(lines)
                             if len(re.sub(r"\s+","",line))<=65 and re.search(r"资产负债表|利润表|现金流量表|损益表",re.sub(r"\s+","",line))
                         ][:60]
