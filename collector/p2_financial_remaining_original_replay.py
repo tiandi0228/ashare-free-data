@@ -90,6 +90,19 @@ def run(baseline,paths,latest=False):
                             if len(re.sub(r"\s+","",line))<=65 and re.search(r"资产负债表|利润表|现金流量表|损益表",re.sub(r"\s+","",line))
                         ][:60]
 
+                    # Inspect the verified cash statement for split labels,
+                    # without treating summary rows as statement evidence.
+                    if r["code"]=="sh.601916" and str(e)=="ambiguous/missing row operating_cash_flow":
+                        lines=unicodedata.normalize("NFKC",t).splitlines()
+                        starts=[i for i,line in enumerate(lines) if re.fullmatch(r"合并及银行现金流量表(?:\(续\))?",re.sub(r"\s+","",line))]
+                        if starts:
+                            start=starts[0]
+                            end=min(len(lines),start+260)
+                            rec["zheshang_cash_context"]=[
+                                dict(line=i+1,row=lines[i][:300],before=[x[:300] for x in lines[max(start,i-3):i]],after=[x[:300] for x in lines[i+1:min(end,i+5)]])
+                                for i in range(start,end)
+                                if re.search(r"经营活动|现金流量净额|现金净额|现金流量小计|现金流入小计|现金流出小计|现金净流",re.sub(r"\s+","",lines[i]))
+                            ][:35]
                     # Collect only bounded financial row context from the
                     # same verified originals, without changing extraction.
                     key=str(e).removeprefix("ambiguous/missing row ")
