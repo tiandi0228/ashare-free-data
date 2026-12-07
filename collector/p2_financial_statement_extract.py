@@ -129,7 +129,7 @@ def extract(text,code):
         # originals. Do not accept quarterly-only or mixed company tables.
         dated=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:\([一二三四五六七八九十]+\))?"+("截至2026年9月30日和2025年12月31日的" if k=="balance" else "2026年1-9月和2025年1-9月的")+v,s)),None)
         if dated:heading=dated
-        # Pinned CITIC Bank and Bank of Suzhou use repeated statement
+        # Pinned CITIC Bank and Bank of Zhengzhou use repeated statement
         # names, not the shorter "合并及银行" heading. Validate each page
         # independently before canonicalizing its heading.
         if code in ("sh.601998","sz.002936"):
@@ -450,7 +450,7 @@ def extract(text,code):
             # Fallback for financial-sector statements that disclose only
             # an explicit operating revenue total. Never override a unique
             # ordinary revenue row or choose among competing totals.
-            if key=="revenue" and (label=="营业总收入" or (code=="sh.601318" and label=="营业收入合计")):
+            if key=="revenue" and (label=="营业总收入" or (code in ("sh.601318","sz.002936") and label=="营业收入合计")):
                 vals=NUM.findall(line[m.start():])
                 if group_pair and len(vals)==mixed_width and not re.search(r"[()]",line[m.start():]):
                     vals=[vals[j] for j in mixed_pair]
