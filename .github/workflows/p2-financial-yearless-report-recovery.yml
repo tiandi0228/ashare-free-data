@@ -1,0 +1,30 @@
+name: P2 financial yearless report recovery (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_yearless_report_recovery.py'
+      - '.github/workflows/p2-financial-yearless-report-recovery.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Recover two pinned report originals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15674864557/zip > audit.zip
+          python -m collector.p2_financial_yearless_report_recovery --archive audit.zip --out recovered
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-yearless-report-recovery
+          path: recovered/
+          if-no-files-found: error

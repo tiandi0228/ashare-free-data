@@ -1,0 +1,31 @@
+name: P2 financial scale retry ledger (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_scale_retry_ledger.py'
+      - '.github/workflows/p2-financial-scale-retry-ledger.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify both immutable retry archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15377189663/zip > audit.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15438004035/zip > retry1.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15438179549/zip > retry2.zip
+          python -m collector.p2_financial_scale_retry_ledger --audit audit.zip --retries retry1.zip retry2.zip --out p2-financial-scale-retry-ledger
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-scale-retry-ledger
+          path: p2-financial-scale-retry-ledger/
+          if-no-files-found: error

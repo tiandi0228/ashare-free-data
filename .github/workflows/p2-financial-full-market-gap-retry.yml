@@ -1,0 +1,42 @@
+name: P2 financial full market gap retry (NO TRADES)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - group: '1-4'
+            batches: '1 2 3 4'
+          - group: '5-8'
+            batches: '5 6 7 8'
+          - group: '9-11'
+            batches: '9 10 11'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Recover audited missing reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BATCHES: ${{ matrix.batches }}
+        run: |
+          python -m unittest collector.p2_financial_source_quarantine_test
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15455704996/zip > baseline.zip
+          for i in $BATCHES; do
+            python -m collector.p2_financial_full_market_gap_retry --archive baseline.zip --batch-index "$i" --out "p2-financial-full-market-retry-$i"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-full-market-gap-retry-${{ matrix.group }}
+          path: p2-financial-full-market-retry-*/
+          if-no-files-found: error

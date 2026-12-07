@@ -1,0 +1,31 @@
+name: P2 financial 1000 issuer gap queue (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_scale_gap_queue.py'
+      - '.github/workflows/p2-financial-1000-gap-queue.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify pinned cumulative ledger and classify residual work
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15444175015/zip > ledger.zip
+          echo '1e87654ded5f5c6b1a5298d8c8a0ef788a42ecbf199cbd220841be848aed2268  ledger.zip' | sha256sum -c -
+          unzip -p ledger.zip p2-financial-1000-ledger.json > ledger.json
+          python -m collector.p2_financial_scale_gap_queue --ledger ledger.json --out gap-queue.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-1000-gap-queue
+          path: gap-queue.json
+          if-no-files-found: error

@@ -1,0 +1,31 @@
+name: P2 financial lowercase PDF recovery (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_lowercase_pdf_recovery.py'
+      - '.github/workflows/p2-financial-lowercase-pdf-recovery.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify source rules and download pinned originals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -p test_p2_financial_source_recovery_plan.py -v
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15678119393/zip > audit.zip
+          python -m collector.p2_financial_lowercase_pdf_recovery --archive audit.zip --out recovered
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-lowercase-pdf-recovery
+          path: recovered/
+          if-no-files-found: error

@@ -1,0 +1,31 @@
+name: P2 financial 2000 issuer plan (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_2000_plan.py'
+      - '.github/workflows/p2-financial-2000-plan.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify immutable scope and plan 1000 additional issuers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15358999889/zip > universe.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15442856857/zip > prior-plan.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15444616872/zip > baseline.zip
+          python -m collector.p2_financial_2000_plan --universe universe.zip --prior-plan prior-plan.zip --baseline baseline.zip --out p2-financial-2000-plan.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-2000-plan
+          path: p2-financial-2000-plan.json
+          if-no-files-found: error

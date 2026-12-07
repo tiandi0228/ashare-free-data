@@ -1,0 +1,59 @@
+name: P2 financial revision family recovery (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_revision_family_recovery.py'
+      - '.github/workflows/p2-financial-revision-family-recovery.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        batch: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Capture original and revised reports separately
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          fetch_pinned() {
+            local id="$1" target="$2" digest="$3" attempt delay
+            for attempt in 1 2 3; do
+              if gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > "$target.partial" 2> "$target.error"; then
+                printf '%s  %s\n' "$digest" "$target.partial" | sha256sum -c -
+                mv "$target.partial" "$target"
+                rm -f "$target.error"
+                return 0
+              fi
+              rm -f "$target.partial"
+              if ! grep -Eqi 'rate limit|HTTP (429|502|503|504)' "$target.error"; then
+                cat "$target.error" >&2
+                return 1
+              fi
+              if [ "$attempt" = 3 ]; then
+                echo "::error::Artifact download throttled after three attempts; no recovery admitted."
+                return 1
+              fi
+              delay=$((60 * attempt))
+              echo "::warning::Artifact download throttled or temporarily unavailable; bounded retry after ${delay}s."
+              sleep "$delay"
+            done
+          }
+          fetch_pinned 15680263869 baseline.zip 616e3600221d3b510606e98fde7744bb41dcbb8ac26548ac6f2c746988ad78d8
+          fetch_pinned 15678119393 audit.zip 5261f489cf208e395a2ea1946e1b69ddbe1317c3aa82e17ab015116ef94b1ffe
+          python -m collector.p2_financial_revision_family_recovery --baseline baseline.zip --audit audit.zip --batch-index ${{ matrix.batch }} --out recovered
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-revision-family-recovery-${{ matrix.batch }}
+          path: recovered/
+          if-no-files-found: error

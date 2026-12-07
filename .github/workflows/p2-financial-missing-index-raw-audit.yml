@@ -1,0 +1,31 @@
+name: P2 financial missing index raw audit (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_missing_index_raw_audit.py'
+      - '.github/workflows/p2-financial-missing-index-raw-audit.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify raw index receipts offline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/15675487213/zip > audit.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15673923226/zip > retry12.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15675655033/zip > retry34.zip
+          python -m collector.p2_financial_missing_index_raw_audit --audit audit.zip --archives retry12.zip retry34.zip --out p2-index-raw-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-index-raw-audit
+          path: p2-index-raw-audit.json
+          if-no-files-found: error

@@ -1,0 +1,31 @@
+name: P2 financial scale final gaps (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_scale_final_gaps.py'
+      - '.github/workflows/p2-financial-scale-final-gaps.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify final gap scope and retry missing originals
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          gh api repos/${{ github.repository }}/actions/artifacts/15442040578/zip > repaired.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15441115705/zip > diagnostic.zip
+          python -m collector.p2_financial_scale_final_gaps --ledger repaired.zip --diagnosis diagnostic.zip --out final-gaps
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-scale-final-gaps
+          path: final-gaps/
+          if-no-files-found: error

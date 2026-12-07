@@ -1,0 +1,33 @@
+name: P2 financial full market recovery ledger (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_full_market_recovery_ledger.py'
+      - '.github/workflows/p2-financial-full-market-recovery-ledger.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify immutable recovery receipts and original PDFs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/15458080677/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15455704996/zip > audit.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15457049959/zip > retry1.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15457224064/zip > retry2.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/15457838224/zip > retry3.zip
+          python -m collector.p2_financial_full_market_recovery_ledger --baseline baseline.zip --audit audit.zip --archives retry1.zip retry2.zip retry3.zip --out recovered
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-full-market-recovery-ledger
+          path: recovered/
+          if-no-files-found: error
