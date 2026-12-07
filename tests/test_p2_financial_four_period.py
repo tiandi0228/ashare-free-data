@@ -181,5 +181,39 @@ class SignedProfitTest(unittest.TestCase):
         self.assertEqual(result["prior_net_profit"], "1924000000.00")
 
 
+class ZheshangCashTest(unittest.TestCase):
+    def sample(self):
+        return mixed_report().replace("601169 2026", "601916 2026").replace(
+            "经营活动产生的现金流量净额  5,000  4,000  9,000  8,000",
+            "经营活动现金流入小计  459,109  224,686  453,810  215,322\n"
+            "经营活动现金流出小计  (368,220)  (258,041)  (371,599)  (267,916)\n"
+            "经营活动产生 / (使用) 的\n"
+            "现金流量净额  90,889  (33,355)  82,211  (52,594)")
+
+    def test_split_label_reconciles_four_columns(self):
+        self.assertEqual(extract(self.sample(), "sh.601916")["operating_cash_flow"], "90889000000.00")
+
+    def test_wrong_group_net_rejected(self):
+        with self.assertRaisesRegex(ValueError, "row operating_cash_flow"):
+            extract(self.sample().replace("90,889", "90,888"), "sh.601916")
+
+    def test_wrong_bank_net_rejected(self):
+        with self.assertRaisesRegex(ValueError, "row operating_cash_flow"):
+            extract(self.sample().replace("82,211", "82,210"), "sh.601916")
+
+    def test_missing_negative_sign_rejected(self):
+        with self.assertRaisesRegex(ValueError, "row operating_cash_flow"):
+            extract(self.sample().replace("(33,355)", "33,355"), "sh.601916")
+
+    def test_duplicate_subtotal_rejected(self):
+        row="经营活动现金流入小计  459,109  224,686  453,810  215,322"
+        with self.assertRaisesRegex(ValueError, "row operating_cash_flow"):
+            extract(self.sample().replace(row, row+"\n"+row), "sh.601916")
+
+    def test_wrong_label_rejected(self):
+        with self.assertRaisesRegex(ValueError, "row operating_cash_flow"):
+            extract(self.sample().replace("经营活动产生 / (使用) 的", "投资活动产生 / (使用) 的"), "sh.601916")
+
+
 if __name__ == "__main__":
     unittest.main()
