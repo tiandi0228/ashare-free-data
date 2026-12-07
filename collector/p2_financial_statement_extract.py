@@ -162,6 +162,22 @@ def extract(text,code):
                     continue
                 heading=dual
                 s="合并及银行"+HEADINGS[dual][2:]
+        # New China Life: dated mixed statements with the continuation
+        # marker on a separate line. Require the exact ownership/date
+        # sequence on every page, including the continuation.
+        if code=="sh.601336":
+            dual=next((k for k,v in HEADINGS.items() if re.fullmatch(("2026年9月30日" if k=="balance" else "截至2026年9月30日止9个月期间")+"合并及公司"+v[2:]+r"\(未经审计\)",s)),None)
+            if dual:
+                h=[re.sub(r"\s+","",x) for x in lines[i+1:i+15] if x.strip()]
+                continuation=bool(h) and h[0]=="(续)"
+                expected=["2026年2025年2026年2025年",("负债及股东权益" if continuation else "")+"9月30日12月31日9月30日12月31日","合并合并公司公司"] if dual=="balance" else ["截至2026年截至2025年截至2026年截至2025年","9月30日止"*4,"9个月期间"*4,"合并合并公司公司"]
+                if not any(h[j:j+len(expected)]==expected for j in range(len(h)-len(expected)+1)):
+                    raise ValueError("unverified mixed statement columns")
+                if continuation:
+                    if active!=dual or dual not in sections:raise ValueError("unverified mixed continuation")
+                    continue
+                heading=dual
+                s="合并及公司"+HEADINGS[dual][2:]
         # Explicit mixed group/company titles require a verified four-column
         # ownership and date header before any values may be extracted.
         mixed=next((k for k,v in HEADINGS.items() if re.fullmatch(
@@ -350,6 +366,10 @@ def extract(text,code):
                     mixed_width=8
             if code in ("sh.601998","sz.002936"):
                 expected=["本集团本行","2026年2025年2026年2025年","9月30日12月31日9月30日12月31日"] if section=="balance" else (["本集团本行","2026年2025年2026年2025年","1-9月"*4] if code=="sh.601998" else ["本集团本行","自2026年1月自2025年1月自2026年1月自2025年1月","1日至2026年1日至2025年1日至2026年1日至2025年","9月30日止"*4,"9个月期间"*4])
+                if any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
+                    owners=dates=True
+            if code=="sh.601336":
+                expected=["2026年2025年2026年2025年","9月30日12月31日9月30日12月31日","合并合并公司公司"] if section=="balance" else ["截至2026年截至2025年截至2026年截至2025年","9月30日止"*4,"9个月期间"*4,"合并合并公司公司"]
                 if any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
                     owners=dates=True
             group_pair=owners and dates
