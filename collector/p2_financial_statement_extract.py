@@ -412,6 +412,23 @@ def extract(text,code):
                     vals=[("-"+v[1:-1]) if v.startswith("(") else v for v in match.groups()]
                     hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals[:2]])
                 continue
+            if code=="sh.601916" and section=="cash" and key=="operating_cash_flow" and group_pair and mixed_width==4 and mixed_pair==(0,1) and label=="现金流量净额" and i>0 and re.sub(r"\s+","",src[i-1])=="经营活动产生/(使用)的":
+                tok=r"(?:\((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?\)|[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)"
+                def signed_four(payload):
+                    match=re.fullmatch(r"\s*("+tok+r")\s{2,}("+tok+r")\s{2,}("+tok+r")\s{2,}("+tok+r")\s*",payload)
+                    if not match:return None
+                    return [Decimal((("-"+v[1:-1]) if v.startswith("(") else v).replace(",","").replace("−","-")) for v in match.groups()]
+                net=signed_four(line[m.start():])
+                subtotals={}
+                for row in src[:i]:
+                    found=re.fullmatch(r"\s*(经营活动现金流[入出]小计)\s{2,}(.*)",row)
+                    if found:
+                        subtotals.setdefault(found[1],[]).append(signed_four(found[2]))
+                ins=subtotals.get("经营活动现金流入小计",[])
+                outs=subtotals.get("经营活动现金流出小计",[])
+                if net is not None and len(ins)==len(outs)==1 and ins[0] is not None and outs[0] is not None and all(v>=0 for v in ins[0]) and all(v<=0 for v in outs[0]) and all(x+y==z for x,y,z in zip(ins[0],outs[0],net)):
+                    hits.append([format(v*scale,".2f") for v in net[:2]])
+                continue
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])
             if code=="sh.601988" and section=="cash" and key=="operating_cash_flow" and group_pair and mixed_width==4 and mixed_pair==(0,1):
