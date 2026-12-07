@@ -129,6 +129,39 @@ def extract(text,code):
         # originals. Do not accept quarterly-only or mixed company tables.
         dated=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:\([一二三四五六七八九十]+\))?"+("截至2026年9月30日和2025年12月31日的" if k=="balance" else "2026年1-9月和2025年1-9月的")+v,s)),None)
         if dated:heading=dated
+        # Pinned CITIC Bank and Bank of Suzhou use repeated statement
+        # names, not the shorter "合并及银行" heading. Validate each page
+        # independently before canonicalizing its heading.
+        if code in ("sh.601998","sz.002936"):
+            connector="及" if code=="sh.601998" else "和"
+            dual=next((k for k,v in HEADINGS.items() if re.fullmatch(v+connector+v[2:]+r"(?:\(续\))?",s)),None)
+            if dual:
+                h=[re.sub(r"\s+","",x) for x in lines[i+1:i+16] if x.strip()]
+                years="2026年2025年2026年2025年"
+                if dual=="balance":
+                    expected=["本集团本行",years,"9月30日12月31日9月30日12月31日"]
+                    verified=bool(h) and h[0]=="2026年9月30日"
+                    quarter=False
+                elif code=="sh.601998":
+                    quarter=bool(h) and h[0]=="截至2026年9月30日止3个月期间"
+                    expected=["本集团本行",years,("7-9月" if quarter else "1-9月")*4]
+                    verified=bool(h) and (quarter or h[0]=="截至2026年9月30日止9个月期间")
+                else:
+                    quarter=bool(h) and h[0]=="2026年7-9月3个月期间"
+                    month="7" if quarter else "1"
+                    expected=["本集团本行",f"自2026年{month}月自2025年{month}月自2026年{month}月自2025年{month}月","1日至2026年1日至2025年1日至2026年1日至2025年","9月30日止"*4,("3个月期间" if quarter else "9个月期间")*4]
+                    verified=bool(h) and (quarter or h[0]=="截至2026年9月30日止9个月期间")
+                if not verified or not any(h[j:j+len(expected)]==expected for j in range(len(h)-len(expected)+1)):
+                    raise ValueError("unverified mixed statement columns")
+                if quarter:
+                    if dual!="income" or dual not in sections:raise ValueError("unverified quarter boundary")
+                    active=None
+                    continue
+                if s.endswith("(续)"):
+                    if active!=dual or dual not in sections:raise ValueError("unverified mixed continuation")
+                    continue
+                heading=dual
+                s="合并及银行"+HEADINGS[dual][2:]
         # Explicit mixed group/company titles require a verified four-column
         # ownership and date header before any values may be extracted.
         mixed=next((k for k,v in HEADINGS.items() if re.fullmatch(
@@ -206,6 +239,8 @@ def extract(text,code):
         # explicitly matched denomination, never infer from numeric size.
         units=[next(x for x in u if x) if isinstance(u,tuple) else u for u in units]
         units.extend(re.findall(r"单位[:：]\(人民币\)"+unit_names,header))
+        if code=="sh.601998":
+            units.extend(re.findall(r"\(金额单位为人民币(百万元)\)",header))
         if not units or len(set(units))!=1:raise ValueError("unverified statement unit")
         scale=Decimal({"亿元":100000000,"百万元":1000000,"万元":10000,"千元":1000,"百元":100,"元":1}[units[0]])
         # Observed bank income statements list quarterly current/prior,
@@ -313,6 +348,10 @@ def extract(text,code):
                     owners=dates=True
                     mixed_pair=(0,1)
                     mixed_width=8
+            if code in ("sh.601998","sz.002936"):
+                expected=["本集团本行","2026年2025年2026年2025年","9月30日12月31日9月30日12月31日"] if section=="balance" else (["本集团本行","2026年2025年2026年2025年","1-9月"*4] if code=="sh.601998" else ["本集团本行","自2026年1月自2025年1月自2026年1月自2025年1月","1日至2026年1日至2025年1日至2026年1日至2025年","9月30日止"*4,"9个月期间"*4])
+                if any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
+                    owners=dates=True
             group_pair=owners and dates
             if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
