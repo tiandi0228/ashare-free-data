@@ -5,14 +5,21 @@ from urllib.parse import urlsplit
 from datetime import date
 
 def candidate(row):
+    if not isinstance(row, dict):
+        return None
+    if any(not isinstance(row.get(key), str) for key in ("announcement_id", "url", "raw_path", "index_date", "title")):
+        return None
     if row.get("kind")!="reports" or row.get("publication_flag") is not False:
         return None
     ident=row["announcement_id"]
     if not isinstance(ident,str) or not re.fullmatch(r"\d+",ident):
         return None
-    u=urlsplit(row["url"])
+    try:
+        u=urlsplit(row["url"])
+    except ValueError:
+        return None
     if (u.scheme!="https" or u.netloc!="static.cninfo.com.cn" or
-        u.query or u.fragment or not row.get("host_matches") or not row.get("raw_path_matches")):
+        u.query or u.fragment or row.get("host_matches") is not True or row.get("raw_path_matches") is not True):
         return None
     m=re.fullmatch(r"/finalpage/(\d{4}-\d{2}-\d{2})/"+ident+r"\.(?:PDF|pdf)",u.path)
     if not m or row["raw_path"]!=u.path[1:]:return None
