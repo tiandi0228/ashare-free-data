@@ -1,5 +1,5 @@
 import unittest
-from collector.p2_financial_source_recovery_plan import candidate
+from collector.p2_financial_source_recovery_plan import candidate, plan
 class SourceRecoveryTest(unittest.TestCase):
     def fixture(self):
         return dict(kind="reports",announcement_id="123",publication_flag=False,url="https://static.cninfo.com.cn/finalpage/2026-10-30/123.PDF",raw_path="finalpage/2026-10-30/123.PDF",host_matches=True,raw_path_matches=True,index_date="2026-10-31",title="某公司2026年第三季度报告")
@@ -44,3 +44,26 @@ class SourceRecoveryTest(unittest.TestCase):
     def test_truthy_non_boolean_provenance_rejected(self):
         for key in ("host_matches", "raw_path_matches"):
             self.assertIsNone(candidate(dict(self.fixture(), **{key: "false"})))
+
+    def audit_fixture(self):
+        return dict(asof="2026-11-25", requested=22, trade_gate="BLOCKED", historical_PIT_verified=False, records=[dict(code=f"sh.{600000+i}", category="AMBIGUOUS_ANNOUNCEMENT" if i<16 else "SOURCE_QUARANTINED", candidates=[self.fixture()]) for i in range(22)])
+    def test_malformed_options_are_isolated(self):
+        for options in (None, {}, "invalid", 123):
+            report=self.audit_fixture()
+            report["records"][16]["candidates"]=options
+            out=plan(report)
+            self.assertEqual(out["counts"], {"MANUAL_METADATA_REVIEW":17,"BOUNDED_PDF_RECOVERY_CANDIDATE":5})
+            self.assertEqual(out["trade_gate"], "BLOCKED")
+            self.assertEqual(out["orders"], [])
+        report=self.audit_fixture()
+        del report["records"][16]["candidates"]
+        self.assertEqual(plan(report)["records"][16]["status"], "MANUAL_METADATA_REVIEW")
+    def test_malformed_audit_scope_rejected(self):
+        for report in (None, {}, dict(self.audit_fixture(), records=None), dict(self.audit_fixture(), requested=22.0)):
+            with self.assertRaises(ValueError):
+                plan(report)
+        for row in (None, {}, dict(code=[], category="SOURCE_QUARANTINED")):
+            report=self.audit_fixture()
+            report["records"][16]=row
+            with self.assertRaises(ValueError):
+                plan(report)
