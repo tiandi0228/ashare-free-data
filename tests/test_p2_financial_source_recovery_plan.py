@@ -28,3 +28,19 @@ class SourceRecoveryTest(unittest.TestCase):
     def test_reject_suffix_extra(self):
         row=dict(self.fixture(),url="https://static.cninfo.com.cn/finalpage/2026-10-30/123.pdf.exe",raw_path="finalpage/2026-10-30/123.pdf.exe")
         self.assertIsNone(candidate(row))
+
+    def test_malformed_candidate_fields_fail_closed(self):
+        for key in ("announcement_id", "url", "raw_path", "index_date", "title"):
+            for value in (None, 123, [], {}):
+                with self.subTest(key=key, value=value):
+                    self.assertIsNone(candidate(dict(self.fixture(), **{key: value})))
+            row=self.fixture()
+            del row[key]
+            self.assertIsNone(candidate(row))
+    def test_malformed_url_and_non_mapping(self):
+        self.assertIsNone(candidate(dict(self.fixture(), url="https://[invalid")))
+        for row in (None, [], "invalid"):
+            self.assertIsNone(candidate(row))
+    def test_truthy_non_boolean_provenance_rejected(self):
+        for key in ("host_matches", "raw_path_matches"):
+            self.assertIsNone(candidate(dict(self.fixture(), **{key: "false"})))
