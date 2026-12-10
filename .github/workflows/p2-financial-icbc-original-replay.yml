@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'collector/p2_financial_icbc_original_replay.py'
+      - 'collector/p2_financial_statement_extract.py'
+      - 'tests/test_p2_financial_icbc_layout.py'
       - '.github/workflows/p2-financial-icbc-original-replay.yml'
 permissions:
   contents: read
@@ -24,6 +26,7 @@ jobs:
           command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
           gh api repos/${{ github.repository }}/actions/artifacts/15679178009/zip > originals.zip
           python -m collector.p2_financial_icbc_original_replay --archive originals.zip --out recovered
+          python -c 'import json; r=json.load(open("recovered/report.json")); assert r["values"] == 1 and r["trade_gate"] == "BLOCKED" and r["historical_PIT_verified"] is False and not r["orders"]'
       - uses: actions/upload-artifact@v4
         with:
           name: p2-icbc-original-replay

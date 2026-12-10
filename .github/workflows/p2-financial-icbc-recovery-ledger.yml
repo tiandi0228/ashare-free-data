@@ -1,0 +1,44 @@
+name: P2 financial ICBC recovery ledger (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_icbc_recovery_ledger.py'
+      - '.github/workflows/p2-financial-icbc-recovery-ledger.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconcile pinned ICBC evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/16023947743/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/16268821529/zip > replay.zip
+          python -m collector.p2_financial_icbc_recovery_ledger --baseline baseline.zip --archive replay.zip --out accepted
+          python - <<'PY'
+          import json,zipfile
+          from pathlib import Path
+          with zipfile.ZipFile("baseline.zip") as z:
+              old=json.loads(z.read("ledger.json"))
+          new=json.loads(Path("accepted/ledger.json").read_bytes())
+          before={r["code"]:r for r in old["records"]}
+          after={r["code"]:r for r in new["records"]}
+          assert after.keys()-before.keys()=={"sh.601398"}
+          assert all(after[c]==r for c,r in before.items())
+          assert new["trade_gate"]=="BLOCKED" and new["historical_PIT_verified"] is False
+          assert new["orders"]==new["executable_candidates"]==[]
+          assert all(r["eligible_for_trading"] is False for r in new["records"])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-icbc-recovery-ledger
+          path: accepted/
+          if-no-files-found: error

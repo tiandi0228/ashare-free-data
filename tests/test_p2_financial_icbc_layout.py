@@ -110,3 +110,16 @@ class StatementBoundaryTest(unittest.TestCase):
     def test_hunan_unverified_analysis_header(self):
         with self.assertRaisesRegex(ValueError,"duplicate consolidated section"):
             extract(self.hunan().replace("变动比例 原因","本期 上期"),"sz.000722")
+
+class ICBCCompanyBoundaryTest(unittest.TestCase):
+    def test_company_boundary_with_verified_issuer_and_period(self):
+        t=report().replace("本行现金流量表–按中国会计准则编制", "中国工商银行股份有限公司\n公司资产负债表–按中国会计准则编制\n2026年9月30日\n资产总计  900,000  800,000\n中国工商银行股份有限公司\n公司现金流量表–按中国会计准则编制\n截至2026年9月30日止九个月期间")
+        self.assertEqual(extract(t,"sh.601398"),extract(report(),"sh.601398"))
+    def test_company_boundary_wrong_issuer_rejected(self):
+        t=report().replace("本行现金流量表–按中国会计准则编制", "其他公司\n公司资产负债表–按中国会计准则编制\n2026年9月30日")
+        with self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+            extract(t,"sh.601398")
+    def test_company_boundary_wrong_period_rejected(self):
+        t=report().replace("本行现金流量表–按中国会计准则编制", "中国工商银行股份有限公司\n公司资产负债表–按中国会计准则编制\n2025年9月30日")
+        with self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+            extract(t,"sh.601398")

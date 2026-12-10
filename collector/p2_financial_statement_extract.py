@@ -229,7 +229,7 @@ def extract(text,code):
         # ICBC non-consolidated statements may have bare titles. Require
         # the exact CAS-qualified heading and observed issuer immediately
         # above, plus an explicit reporting period below.
-        if icbc and re.fullmatch(r"(?:资产负债表|利润表|现金流量表)[-–—]按中国会计准则编制(?:\(续\))?",s):
+        if icbc and re.fullmatch(r"(?:公司)?(?:资产负债表|利润表|现金流量表)[-–—]按中国会计准则编制(?:\(续\))?",s):
             before=[re.sub(r"\s+","",x) for x in lines[max(0,i-3):i] if x.strip()]
             after=[re.sub(r"\s+","",x) for x in lines[i+1:i+5] if x.strip()]
             if before and before[-1]=="中国工商银行股份有限公司" and after and after[0] in ("2026年9月30日","截至2026年9月30日止九个月期间"):
