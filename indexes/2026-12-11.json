@@ -223,9 +223,83 @@
           "status": "SOURCE_UNAVAILABLE"
         }
       }
+    },
+    {
+      "asof": "2026-12-11T06:27:34.722495+08:00",
+      "path": "snapshots/2026-12-11/run_48662521397_attempt_1.json",
+      "run_attempt": 1,
+      "run_id": 48662521397,
+      "sha256": "f00e4d836c32e01b2393756fbc7d28aab9541c258a5d9cc7b06e296434910a7b",
+      "symbols": {
+        "002249": {
+          "error_stage": "EASTMONEY_MINUTES",
+          "error_type": "ValueError",
+          "executable_quote": false,
+          "minute_rows_today": null,
+          "observed_price_cny": null,
+          "quality_issues": [
+            "SOURCE_UNAVAILABLE"
+          ],
+          "quote_time": null,
+          "reported_volume_ratio": null,
+          "status": "SOURCE_UNAVAILABLE"
+        },
+        "002696": {
+          "error_stage": "EASTMONEY_MINUTES",
+          "error_type": "ValueError",
+          "executable_quote": false,
+          "minute_rows_today": null,
+          "observed_price_cny": null,
+          "quality_issues": [
+            "SOURCE_UNAVAILABLE"
+          ],
+          "quote_time": null,
+          "reported_volume_ratio": null,
+          "status": "SOURCE_UNAVAILABLE"
+        },
+        "300015": {
+          "error_stage": "EASTMONEY_MINUTES",
+          "error_type": "ValueError",
+          "executable_quote": false,
+          "minute_rows_today": null,
+          "observed_price_cny": null,
+          "quality_issues": [
+            "SOURCE_UNAVAILABLE"
+          ],
+          "quote_time": null,
+          "reported_volume_ratio": null,
+          "status": "SOURCE_UNAVAILABLE"
+        },
+        "300896": {
+          "error_stage": "EASTMONEY_MINUTES",
+          "error_type": "ValueError",
+          "executable_quote": false,
+          "minute_rows_today": null,
+          "observed_price_cny": null,
+          "quality_issues": [
+            "SOURCE_UNAVAILABLE"
+          ],
+          "quote_time": null,
+          "reported_volume_ratio": null,
+          "status": "SOURCE_UNAVAILABLE"
+        },
+        "301015": {
+          "error_stage": "EASTMONEY_MINUTES",
+          "error_type": "ValueError",
+          "executable_quote": false,
+          "minute_rows_today": null,
+          "observed_price_cny": null,
+          "quality_issues": [
+            "SOURCE_UNAVAILABLE"
+          ],
+          "quote_time": null,
+          "reported_volume_ratio": null,
+          "status": "SOURCE_UNAVAILABLE"
+        }
+      }
     }
   ],
-  "entries_count": 3,
+  "entries_count": 4,
   "executable_candidates": [],
   "historical_PIT_verified": false,
   "index_is_not_live_quote": true,
@@ -296,115 +370,115 @@
       "status": "SOURCE_UNAVAILABLE"
     }
   },
-  "latest_run": 48649220272,
+  "latest_run": 48662521397,
   "minute_data_complete_certified": false,
   "orders": [],
   "phase": "P1_READ_ONLY_DAILY_SNAPSHOT_INDEX",
   "source_branch": "research-intraday-snapshots",
   "source_reliability_sample": {
     "002249": {
-      "consecutive_failures_at_latest_sample": 3,
+      "consecutive_failures_at_latest_sample": 4,
       "cross_source_price_verified": false,
       "error_types": {
-        "ValueError": 3
+        "ValueError": 4
       },
       "failure_stages": {
-        "EASTMONEY_MINUTES": 3
+        "EASTMONEY_MINUTES": 4
       },
-      "last_failed_run": 48649220272,
+      "last_failed_run": 48662521397,
       "latest_status": "SOURCE_UNAVAILABLE",
-      "max_consecutive_sample_failures": 3,
+      "max_consecutive_sample_failures": 4,
       "observed_sample_success_ratio": 0.0,
       "provider_sla_certified": false,
       "quality_issue_samples": {},
       "recoveries_after_failed_sample": 0,
       "research_snapshots": 0,
-      "samples": 3,
-      "source_failures": 3,
+      "samples": 4,
+      "source_failures": 4,
       "trade_gate": "BLOCKED"
     },
     "002696": {
-      "consecutive_failures_at_latest_sample": 3,
+      "consecutive_failures_at_latest_sample": 4,
       "cross_source_price_verified": false,
       "error_types": {
-        "ValueError": 3
+        "ValueError": 4
       },
       "failure_stages": {
-        "EASTMONEY_MINUTES": 3
+        "EASTMONEY_MINUTES": 4
       },
-      "last_failed_run": 48649220272,
+      "last_failed_run": 48662521397,
       "latest_status": "SOURCE_UNAVAILABLE",
-      "max_consecutive_sample_failures": 3,
+      "max_consecutive_sample_failures": 4,
       "observed_sample_success_ratio": 0.0,
       "provider_sla_certified": false,
       "quality_issue_samples": {},
       "recoveries_after_failed_sample": 0,
       "research_snapshots": 0,
-      "samples": 3,
-      "source_failures": 3,
+      "samples": 4,
+      "source_failures": 4,
       "trade_gate": "BLOCKED"
     },
     "300015": {
-      "consecutive_failures_at_latest_sample": 3,
+      "consecutive_failures_at_latest_sample": 4,
       "cross_source_price_verified": false,
       "error_types": {
-        "ValueError": 3
+        "ValueError": 4
       },
       "failure_stages": {
-        "EASTMONEY_MINUTES": 3
+        "EASTMONEY_MINUTES": 4
       },
-      "last_failed_run": 48649220272,
+      "last_failed_run": 48662521397,
       "latest_status": "SOURCE_UNAVAILABLE",
-      "max_consecutive_sample_failures": 3,
+      "max_consecutive_sample_failures": 4,
       "observed_sample_success_ratio": 0.0,
       "provider_sla_certified": false,
       "quality_issue_samples": {},
       "recoveries_after_failed_sample": 0,
       "research_snapshots": 0,
-      "samples": 3,
-      "source_failures": 3,
+      "samples": 4,
+      "source_failures": 4,
       "trade_gate": "BLOCKED"
     },
     "300896": {
-      "consecutive_failures_at_latest_sample": 3,
+      "consecutive_failures_at_latest_sample": 4,
       "cross_source_price_verified": false,
       "error_types": {
-        "ValueError": 3
+        "ValueError": 4
       },
       "failure_stages": {
-        "EASTMONEY_MINUTES": 3
+        "EASTMONEY_MINUTES": 4
       },
-      "last_failed_run": 48649220272,
+      "last_failed_run": 48662521397,
       "latest_status": "SOURCE_UNAVAILABLE",
-      "max_consecutive_sample_failures": 3,
+      "max_consecutive_sample_failures": 4,
       "observed_sample_success_ratio": 0.0,
       "provider_sla_certified": false,
       "quality_issue_samples": {},
       "recoveries_after_failed_sample": 0,
       "research_snapshots": 0,
-      "samples": 3,
-      "source_failures": 3,
+      "samples": 4,
+      "source_failures": 4,
       "trade_gate": "BLOCKED"
     },
     "301015": {
-      "consecutive_failures_at_latest_sample": 3,
+      "consecutive_failures_at_latest_sample": 4,
       "cross_source_price_verified": false,
       "error_types": {
-        "ValueError": 3
+        "ValueError": 4
       },
       "failure_stages": {
-        "EASTMONEY_MINUTES": 3
+        "EASTMONEY_MINUTES": 4
       },
-      "last_failed_run": 48649220272,
+      "last_failed_run": 48662521397,
       "latest_status": "SOURCE_UNAVAILABLE",
-      "max_consecutive_sample_failures": 3,
+      "max_consecutive_sample_failures": 4,
       "observed_sample_success_ratio": 0.0,
       "provider_sla_certified": false,
       "quality_issue_samples": {},
       "recoveries_after_failed_sample": 0,
       "research_snapshots": 0,
-      "samples": 3,
-      "source_failures": 3,
+      "samples": 4,
+      "source_failures": 4,
       "trade_gate": "BLOCKED"
     }
   },
