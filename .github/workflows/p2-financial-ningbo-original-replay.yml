@@ -1,0 +1,44 @@
+name: P2 Ningbo Bank official original replay (NO TRADES)
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'collector/p2_financial_statement_extract.py'
+      - 'tests/test_p2_financial_icbc_layout.py'
+      - 'tests/test_p2_financial_ningbo_original.py'
+      - '.github/workflows/p2-financial-ningbo-original-replay.yml'
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare Poppler
+        run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Fetch and verify the published original (announcement 2026-040)
+        run: |
+          set -euo pipefail
+          sha=701d03eb0d6697df8534f5fcf39ccfbeddb2e9e378cd805548bdbee5f0511bce
+          original="$RUNNER_TEMP/ningbo-original.pdf"
+          for url in \
+            'https://www.nbcb.com.cn/about_nbcb/information_diclosure/periodic_report/202610/W020261029703269461928.pdf' \
+            'https://static.cninfo.com.cn/finalpage/2026-10-30/1225639596.PDF'; do
+            if curl -fsSL --proto '=https' --proto-redir '=https' --max-time 25 --retry 1 -o "$original" "$url" &&
+              printf '%s  %s\n' "$sha" "$original" | sha256sum --check --status; then
+              printf 'NBCB_ORIGINAL_PDF=%s\n' "$original" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          echo 'Pinned Ningbo Bank original not available from either official host' >&2
+          exit 1
+      - name: Assert all seven consolidated values and reject ambiguous layouts
+        run: |
+          set -euo pipefail
+          test -s "$NBCB_ORIGINAL_PDF"
+          python -m unittest discover -s tests -p test_p2_financial_ningbo_original.py -v
+      - name: Guard the existing bank statement regressions
+        run: python -m unittest discover -s tests -p test_p2_financial_icbc_layout.py -v
