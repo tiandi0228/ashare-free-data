@@ -215,5 +215,31 @@ class ZheshangCashTest(unittest.TestCase):
             extract(self.sample().replace("经营活动产生 / (使用) 的", "投资活动产生 / (使用) 的"), "sh.601916")
 
 
+class NingboIncomeBoundaryTest(unittest.TestCase):
+    def sample(self):
+        return report(FourPeriodTest.HEADER, revenue="一、营业收入  19,762  17,816  61,212  54,976").replace(
+            "000001 2026", "002142 2026").replace(
+            "合并现金流量表",
+            "宁波银行股份有限公司 2026 年第三季度财务报表\n\n"
+            "利润表\n"
+            "编制单位:宁波银行股份有限公司 (未经审计) 金额单位:人民币百万元\n"
+            "项目 2026 年 7-9 月 2025 年 7-9 月 2026 年 1-9 月 2025 年 1-9 月\n"
+            "一、营业收入  15,984  14,003  49,816  44,658\n"
+            "合并现金流量表")
+
+    def test_group_revenue_not_standalone(self):
+        result=extract(self.sample(),"sz.002142")
+        self.assertEqual(result["revenue"],"61212000000.00")
+        self.assertEqual(result["prior_revenue"],"54976000000.00")
+
+    def test_wrong_boundary_evidence_rejected(self):
+        for old,new in (("编制单位:宁波银行","编制单位:其他银行"),
+                        ("2026 年第三季度财务报表","2025 年第三季度财务报表"),
+                        ("2026 年 7-9 月 2025 年 7-9 月","2025 年 7-9 月 2026 年 7-9 月")):
+            with self.subTest(old=old):
+                with self.assertRaisesRegex(ValueError,"row revenue"):
+                    extract(self.sample().replace(old,new),"sz.002142")
+
+
 if __name__ == "__main__":
     unittest.main()
