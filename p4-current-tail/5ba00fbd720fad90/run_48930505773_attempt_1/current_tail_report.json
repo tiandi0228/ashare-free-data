@@ -1,0 +1,259 @@
+{
+  "phase": "P4_BOUNDED_CURRENT_TAIL_MA20_RESEARCH",
+  "as_of_day": "2026-12-11",
+  "frozen_p1_end": "2026-10-20",
+  "source_archive_commit": "bcb5190614f8928c4c7a00668af4d8a1633b08b1",
+  "source_epoch_sha256": "5ba00fbd720fad90c343591cc33e885b824adf182306b893e5b3ed4030bff022",
+  "pilot_shard": "shard_0098",
+  "scope": "AT_MOST_EIGHT_ALREADY_ARCHIVED_ISSUERS",
+  "selected_codes": [
+    "sh.601100",
+    "sh.601101",
+    "sh.601106",
+    "sh.601107",
+    "sh.601108",
+    "sh.601111",
+    "sh.601112",
+    "sh.601113"
+  ],
+  "selected_issuers": 8,
+  "results": [
+    {
+      "code": "sh.601100",
+      "anchor_date": "2026-10-20",
+      "baseline_sha256": "d39ee78a04ac82a06e6adae28e7f90799f5ee8e38331f8dba1aa678916507678",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "filename": "sh_601100_current.csv",
+      "tail_sha256": "aa513781343b96795ad95fddd0e63ff3321d1a92a897c201022482413aeb419a",
+      "observed_last_date": "2026-12-11",
+      "fresh_rows": 38,
+      "crossing_days": [
+        "2026-10-23",
+        "2026-10-28",
+        "2026-11-02",
+        "2026-11-19",
+        "2026-11-27"
+      ]
+    },
+    {
+      "code": "sh.601101",
+      "anchor_date": "2026-10-20",
+      "baseline_sha256": "0c1283d37a1701198d5ace609bd8d30e0954dabf983467e8f5b863dd025928af",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "filename": "sh_601101_current.csv",
+      "tail_sha256": "2dd9453135013a8320b653a73f4d397eafc4d12eed017d7d5b1c15cbf219f911",
+      "observed_last_date": "2026-12-11",
+      "fresh_rows": 38,
+      "crossing_days": [
+        "2026-11-16",
+        "2026-12-08"
+      ]
+    },
+    {
+      "code": "sh.601106",
+      "anchor_date": "2026-10-20",
+      "baseline_sha256": "15e1db22367d20dc6759157f940071ce94951a0ff80f1fecb77649007baf1d78",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "filename": "sh_601106_current.csv",
+      "tail_sha256": "f6688d4eac7dfa8f3cb73cbaf40833eb45a0b85fcda9688405217866f800537f",
+      "observed_last_date": "2026-12-11",
+      "fresh_rows": 38,
+      "crossing_days": [
+        "2026-11-04",
+        "2026-12-08",
+        "2026-12-10"
+      ]
+    },
+    {
+      "code": "sh.601107",
+      "anchor_date": "2026-10-20",
+      "baseline_sha256": "116ec29219d2562d74347a2ee5ac7072c0dca705bd8287c0aa345f51ddf3f943",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "filename": "sh_601107_current.csv",
+      "tail_sha256": "e5af24685386b5bbcd5308bd2827e0f1cf5d77ba4bf5b7eeedeee3edcbbb0bd8",
+      "observed_last_date": "2026-12-11",
+      "fresh_rows": 38,
+      "crossing_days": [
+        "2026-10-28"
+      ]
+    },
+    {
+      "code": "sh.601108",
+      "anchor_date": "2026-10-20",
+      "baseline_sha256": "89917dbb435d2addc21aab26c085b5f6d1c4c88323fcd18d5b81788f98a1d259",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "filename": "sh_601108_current.csv",
+      "tail_sha256": "133ef90bbb7495b9ee6b63b81881ba37416845d6cf58470713a12af127eb7353",
+      "observed_last_date": "2026-12-11",
+      "fresh_rows": 38,
+      "crossing_days": [
+        "2026-12-10"
+      ]
+    },
+    {
+      "code": "sh.601111",
+      "anchor_date": "2026-10-20",
+      "baseline_sha256": "d4e385a9e4b6039d2d3358776f6c3ea1f12ab411bccf45df9f644597a399f50a",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "filename": "sh_601111_current.csv",
+      "tail_sha256": "f83fcb46a4062e09a1af03e0641172ee320e138b9d84d4e51d7ada958e482108",
+      "observed_last_date": "2026-12-11",
+      "fresh_rows": 38,
+      "crossing_days": [
+        "2026-10-29",
+        "2026-12-07",
+        "2026-12-10"
+      ]
+    },
+    {
+      "code": "sh.601112",
+      "anchor_date": "2026-10-20",
+      "baseline_sha256": "71c19ede601ae1d65fb31db5910d7779d4876163d9bfbddf54a2b7c30f62f9e9",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "filename": "sh_601112_current.csv",
+      "tail_sha256": "641c90ead06ad98c52e0285f1c990eccab22328eadd0cd8106b4827549f62568",
+      "observed_last_date": "2026-12-11",
+      "fresh_rows": 38,
+      "crossing_days": [
+        "2026-11-04",
+        "2026-12-11"
+      ]
+    },
+    {
+      "code": "sh.601113",
+      "anchor_date": "2026-10-20",
+      "baseline_sha256": "95b242ed7bb6daa26586ade176387ba0d9bcf6da4e65b08c98b2a239cd4ef9a3",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "filename": "sh_601113_current.csv",
+      "tail_sha256": "9504e7df3c3157f8e6d4db7f06f32f47f9014b3ec1a3cdde231665d382f907be",
+      "observed_last_date": "2026-12-11",
+      "fresh_rows": 38,
+      "crossing_days": [
+        "2026-11-11"
+      ]
+    }
+  ],
+  "non_executable_ma20_crossing_events": [
+    {
+      "code": "sh.601100",
+      "completed_close_day": "2026-10-23",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601100",
+      "completed_close_day": "2026-10-28",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601100",
+      "completed_close_day": "2026-11-02",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601100",
+      "completed_close_day": "2026-11-19",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601100",
+      "completed_close_day": "2026-11-27",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601101",
+      "completed_close_day": "2026-11-16",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601101",
+      "completed_close_day": "2026-12-08",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601106",
+      "completed_close_day": "2026-11-04",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601106",
+      "completed_close_day": "2026-12-08",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601106",
+      "completed_close_day": "2026-12-10",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601107",
+      "completed_close_day": "2026-10-28",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601108",
+      "completed_close_day": "2026-12-10",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601111",
+      "completed_close_day": "2026-10-29",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601111",
+      "completed_close_day": "2026-12-07",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601111",
+      "completed_close_day": "2026-12-10",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601112",
+      "completed_close_day": "2026-11-04",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601112",
+      "completed_close_day": "2026-12-11",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    },
+    {
+      "code": "sh.601113",
+      "completed_close_day": "2026-11-11",
+      "signal_known_after_close_only": true,
+      "entry_filled": false
+    }
+  ],
+  "captured_issuer_count": 8,
+  "new_source_rows": 304,
+  "observations_source_current_certified": false,
+  "complete_mainboard_coverage": false,
+  "historical_PIT_verified": false,
+  "strategy_buy_signals_certified": 0,
+  "entry_fills_assumed": 0,
+  "returns_computed": false,
+  "trade_gate": "BLOCKED",
+  "orders": [],
+  "executable_candidates": [],
+  "paid_api_calls": 0,
+  "status": "OBSERVED_BOUNDED_RESEARCH"
+}
