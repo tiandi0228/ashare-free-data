@@ -113,6 +113,17 @@ def extract(text,code):
                 and re.fullmatch(separate[2],after[2])):
                 active=None
                 continue
+        # Ningbo Bank: pinned Q3 original places the standalone income
+        # statement after the consolidated one, with identical period columns.
+        if code=="sz.002142" and active=="income" and s=="利润表":
+            before=[re.sub(r"\s+","",x) for x in lines[max(0,i-4):i] if x.strip()]
+            after=[re.sub(r"\s+","",x) for x in lines[i+1:i+5] if x.strip()]
+            if (before and before[-1]=="宁波银行股份有限公司2026年第三季度财务报表"
+                and len(after)>=2
+                and after[0]=="编制单位:宁波银行股份有限公司(未经审计)金额单位:人民币百万元"
+                and after[1]=="项目2026年7-9月2025年7-9月2026年1-9月2025年1-9月"):
+                active=None
+                continue
         heading=next((k for k,v in HEADINGS.items() if re.fullmatch(r"(?:[（(]?[一二三四五六七八九十\d]+[)）]?[、.．]?)?"+(v if k=="balance" else v.replace("合并","合并(?:年初到报告期末)?")),s)),None)
         # Exact CAS-qualified ICBC statement headings and continuations.
         if icbc:
@@ -371,6 +382,13 @@ def extract(text,code):
             if code=="sh.601336":
                 expected=["2026年2025年2026年2025年","9月30日12月31日9月30日12月31日","合并合并公司公司"] if section=="balance" else ["截至2026年截至2025年截至2026年截至2025年","9月30日止"*4,"9个月期间"*4,"合并合并公司公司"]
                 if any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
+                    owners=dates=True
+            # Ningbo Bank's original balance and cash statements explicitly
+            # group the first two columns under 合并 and the last two under 银行.
+            if code=="sz.002142" and section in ("balance","cash"):
+                expected=["合并银行","项目",period+period]
+                issuer="编制单位:宁波银行股份有限公司(未经审计)金额单位:人民币百万元"
+                if hs and hs[0]==issuer and any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
                     owners=dates=True
             group_pair=owners and dates
             if not group_pair or four_periods or period_pair is not None:

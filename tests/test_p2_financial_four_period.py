@@ -215,5 +215,56 @@ class ZheshangCashTest(unittest.TestCase):
             extract(self.sample().replace("经营活动产生 / (使用) 的", "投资活动产生 / (使用) 的"), "sh.601916")
 
 
+class NingboIncomeBoundaryTest(unittest.TestCase):
+    def sample(self):
+        return report(FourPeriodTest.HEADER, revenue="一、营业收入  19,762  17,816  61,212  54,976").replace(
+            "000001 2026", "002142 2026").replace(
+            "合并现金流量表",
+            "宁波银行股份有限公司 2026 年第三季度财务报表\n\n"
+            "利润表\n"
+            "编制单位:宁波银行股份有限公司 (未经审计) 金额单位:人民币百万元\n"
+            "项目 2026 年 7-9 月 2025 年 7-9 月 2026 年 1-9 月 2025 年 1-9 月\n"
+            "一、营业收入  15,984  14,003  49,816  44,658\n"
+            "合并现金流量表")
+
+    def test_group_revenue_not_standalone(self):
+        result=extract(self.sample(),"sz.002142")
+        self.assertEqual(result["revenue"],"61212000000.00")
+        self.assertEqual(result["prior_revenue"],"54976000000.00")
+
+    def test_wrong_boundary_evidence_rejected(self):
+        for old,new in (("编制单位:宁波银行","编制单位:其他银行"),
+                        ("2026 年第三季度财务报表","2025 年第三季度财务报表"),
+                        ("2026 年 7-9 月 2025 年 7-9 月","2025 年 7-9 月 2026 年 7-9 月")):
+            with self.subTest(old=old):
+                with self.assertRaisesRegex(ValueError,"row revenue"):
+                    extract(self.sample().replace(old,new),"sz.002142")
+
+
+class NingboMixedBoundaryTest(unittest.TestCase):
+    def sample(self):
+        t=NingboIncomeBoundaryTest().sample()
+        issuer="编制单位:宁波银行股份有限公司 (未经审计) 金额单位:人民币百万元"
+        return t.replace("合并资产负债表\n单位:人民币百万元",
+            "合并及银行资产负债表\n"+issuer+"\n合并 银行\n项目\n2026年9月30日 2025年12月31日 2026年9月30日 2025年12月31日").replace(
+            "资产总计  200,000  180,000","资产总计  200,000  180,000  900,000  800,000").replace(
+            "负债合计  150,000  140,000","负债合计  150,000  140,000  700,000  600,000").replace(
+            "合并现金流量表\n单位:人民币百万元",
+            "合并及银行现金流量表\n"+issuer+"\n合并 银行\n项目\n2026年1-9月 2025年1-9月 2026年1-9月 2025年1-9月").replace(
+            "经营活动产生的现金流量净额  5,000  4,000","经营活动产生的现金流量净额  5,000  4,000  9,000  8,000")
+
+    def test_verified_group_columns(self):
+        v=extract(self.sample(),"sz.002142")
+        self.assertEqual((v["assets"],v["liabilities"],v["operating_cash_flow"]),("200000000000.00","150000000000.00","5000000000.00"))
+
+    def test_reversed_ownership_rejected(self):
+        with self.assertRaisesRegex(ValueError,"unverified mixed statement columns"):
+            extract(self.sample().replace("合并 银行","银行 合并"),"sz.002142")
+
+    def test_wrong_dates_rejected(self):
+        with self.assertRaisesRegex(ValueError,"unverified mixed statement columns"):
+            extract(self.sample().replace("2026年9月30日 2025年12月31日","2025年9月30日 2026年12月31日"),"sz.002142")
+
+
 if __name__ == "__main__":
     unittest.main()
