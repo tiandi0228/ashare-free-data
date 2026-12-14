@@ -266,5 +266,43 @@ class NingboMixedBoundaryTest(unittest.TestCase):
             extract(self.sample().replace("2026年9月30日 2025年12月31日","2025年9月30日 2026年12月31日"),"sz.002142")
 
 
+class ChinaLifeMixedPageTest(unittest.TestCase):
+    def sample(self):
+        unit="(除特别注明外,金额单位为人民币百万元)"
+        owners="本集团 本集团 本公司 本公司"
+        balance="2026年9月30日 2025年12月31日 2026年9月30日 2025年12月31日"
+        flow="2026年1-9月 2025年1-9月 2026年1-9月 2025年1-9月"
+        return "\n".join([
+            "601628 中国人寿保险股份有限公司 2026年第三季度报告",
+            "2026年9月30日资产负债表(未经审计)",unit,balance,"资产",owners,
+            "资产总计  200  180  900  800",
+            "2026年9月30日资产负债表(未经审计)(续)",unit,balance,"负债及股东权益",owners,
+            "负债合计  150  140  700  600",
+            "2026年三季度利润表(未经审计)",unit,"项目 "+flow,owners,
+            "营业收入  367,812  537,895  361,972  529,131",
+            "净利润  30  20  90  80",
+            "2026年三季度现金流量表(未经审计)",unit,flow,"项目",owners,
+            "经营活动产生的现金流量净额  50  40  90  80"])
+
+    def test_group_columns_and_verified_continuation(self):
+        v=extract(self.sample(),"sh.601628")
+        self.assertEqual(v["revenue"],"367812000000.00")
+        self.assertEqual(v["prior_revenue"],"537895000000.00")
+        self.assertEqual(v["liabilities"],"150000000.00")
+        self.assertEqual(v["operating_cash_flow"],"50000000.00")
+
+    def test_reversed_owners_rejected(self):
+        with self.assertRaisesRegex(ValueError,"unverified mixed statement columns"):
+            extract(self.sample().replace("本集团 本集团 本公司 本公司","本公司 本公司 本集团 本集团"),"sh.601628")
+
+    def test_invalid_continuation_rejected(self):
+        with self.assertRaisesRegex(ValueError,"unverified mixed statement columns"):
+            extract(self.sample().replace("负债及股东权益\n本集团 本集团 本公司 本公司","负债及股东权益\n本公司 本公司 本集团 本集团"),"sh.601628")
+
+    def test_wrong_year_columns_rejected(self):
+        with self.assertRaisesRegex(ValueError,"unverified mixed statement columns"):
+            extract(self.sample().replace("2026年1-9月 2025年1-9月","2025年1-9月 2026年1-9月"),"sh.601628")
+
+
 if __name__ == "__main__":
     unittest.main()
