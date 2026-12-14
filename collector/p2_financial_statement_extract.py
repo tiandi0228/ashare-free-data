@@ -383,6 +383,13 @@ def extract(text,code):
                 expected=["2026年2025年2026年2025年","9月30日12月31日9月30日12月31日","合并合并公司公司"] if section=="balance" else ["截至2026年截至2025年截至2026年截至2025年","9月30日止"*4,"9个月期间"*4,"合并合并公司公司"]
                 if any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
                     owners=dates=True
+            # Ningbo Bank's original balance and cash statements explicitly
+            # group the first two columns under 合并 and the last two under 银行.
+            if code=="sz.002142" and section in ("balance","cash"):
+                expected=["合并银行","项目",period+period]
+                issuer="编制单位:宁波银行股份有限公司(未经审计)金额单位:人民币百万元"
+                if hs and hs[0]==issuer and any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
+                    owners=dates=True
             group_pair=owners and dates
             if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
