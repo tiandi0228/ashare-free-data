@@ -94,6 +94,15 @@ def extract(text,code):
                 if between==[issuer]:skip.add(i)
                 break
         lines=[line for i,line in enumerate(lines) if i not in skip]
+    def china_life_header(section, raw):
+        h=[re.sub(r"\s+","",x) for x in raw[:15] if x.strip()]
+        unit="(除特别注明外,金额单位为人民币百万元)"
+        period="2026年9月30日2025年12月31日" if section=="balance" else "2026年1-9月2025年1-9月"
+        owners="本集团本集团本公司本公司"
+        allowed=("资产","负债及股东权益") if section=="balance" else ("项目",)
+        return bool(h and h[0]==unit and (
+            h[1:3]==["项目"+period*2,owners] and section=="income"
+            or len(h)>=4 and h[1]==period*2 and h[2] in allowed and h[3]==owners))
     for i,line in enumerate(lines):
         s=re.sub(r"\s+","",line)
         # Pinned Ping An Bank original labels separate statements without
@@ -186,6 +195,20 @@ def extract(text,code):
                     raise ValueError("unverified mixed statement columns")
                 if continuation:
                     if active!=dual or dual not in sections:raise ValueError("unverified mixed continuation")
+                    continue
+                heading=dual
+                s="合并及公司"+HEADINGS[dual][2:]
+        # China Life's dated original explicitly labels all four group/company
+        # columns even though the title omits 合并. Validate every page.
+        if code=="sh.601628":
+            dual=next((k for k,v in HEADINGS.items() if re.fullmatch(
+                ("2026年9月30日" if k=="balance" else "2026年三季度")+v[2:]+r"\(未经审计\)(?:\(续\))?",s)),None)
+            if dual:
+                if not china_life_header(dual,lines[i+1:i+16]):
+                    raise ValueError("unverified mixed statement columns")
+                if s.endswith("(续)"):
+                    if active!=dual or dual not in sections or not section_titles[dual].startswith("合并及"):
+                        raise ValueError("unverified mixed continuation")
                     continue
                 heading=dual
                 s="合并及公司"+HEADINGS[dual][2:]
@@ -390,6 +413,8 @@ def extract(text,code):
                 issuer="编制单位:宁波银行股份有限公司(未经审计)金额单位:人民币百万元"
                 if hs and hs[0]==issuer and any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1)):
                     owners=dates=True
+            if code=="sh.601628":
+                owners=dates=china_life_header(section,src)
             group_pair=owners and dates
             if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
