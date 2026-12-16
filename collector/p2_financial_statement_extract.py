@@ -94,6 +94,18 @@ def extract(text,code):
                 if between==[issuer]:skip.add(i)
                 break
         lines=[line for i,line in enumerate(lines) if i not in skip]
+    def bocom_header(section,raw,standalone=False):
+        h=[re.sub(r"\s+","",x) for x in raw[:16] if x.strip()]
+        unit="(除特别注明外,金额单位为人民币百万元)"
+        years="2026年2025年2026年2025年"
+        period="2026年1月1日至9月30日止期间"
+        if section=="balance":
+            expected=["2026年9月30日",unit,"本集团本行",years,"9月30日12月31日9月30日12月31日"]
+        elif section=="income":
+            expected=[period,unit,"本行" if standalone else "本集团","7月1日至9月30日止3个月期间1月1日至9月30日止9个月期间",years]
+        else:
+            expected=[period,unit,"本集团本行","2026年1月1日至2025年1月1日至2026年1月1日至2025年1月1日至","9月30日止期间"*4]
+        return h[:len(expected)]==expected
     def china_life_header(section, raw):
         h=[re.sub(r"\s+","",x) for x in raw[:15] if x.strip()]
         unit="(除特别注明外,金额单位为人民币百万元)"
@@ -182,6 +194,26 @@ def extract(text,code):
                     continue
                 heading=dual
                 s="合并及银行"+HEADINGS[dual][2:]
+        # Bank of Communications: explicitly verified group/bank columns,
+        # including each continuation and the standalone income boundary.
+        if code=="sh.601328":
+            dual=next((k for k,v in HEADINGS.items() if re.fullmatch(
+                (v if k=="income" else v+"和"+v[2:])+r"(?:\(续\))?",s)),None)
+            standalone=bool(re.fullmatch(r"利润表(?:\(续\))?",s))
+            if dual or standalone:
+                before=[re.sub(r"\s+","",x) for x in lines[max(0,i-4):i] if x.strip()]
+                if not before or before[-1]!="交通银行股份有限公司" or not bocom_header(dual or "income",lines[i+1:i+17],standalone):
+                    raise ValueError("unverified BOCOM statement header")
+                if standalone:
+                    if "income" not in sections or active not in ("income",None):
+                        raise ValueError("unverified BOCOM standalone boundary")
+                    active=None
+                    continue
+                if s.endswith("(续)"):
+                    if active!=dual or dual not in sections:raise ValueError("unverified BOCOM continuation")
+                    continue
+                heading=dual
+                if dual!="income":s="合并及银行"+HEADINGS[dual][2:]
         # New China Life: dated mixed statements with the continuation
         # marker on a separate line. Require the exact ownership/date
         # sequence on every page, including the continuation.
@@ -325,6 +357,8 @@ def extract(text,code):
                 (["合并合并","2026年2025年2026年2025年","7-9月7-9月1-9月1-9月"],(2,3)),
                 (["本期金额上期金额","项目","7-9月1-9月7-9月1-9月"],(1,3)),
             ]
+            if code=="sh.601328" and bocom_header("income",src):
+                patterns.append((["本集团","7月1日至9月30日止3个月期间1月1日至9月30日止9个月期间","2026年2025年2026年2025年"],(2,3)))
             if icbc:
                 patterns.append((["2026年2026年2025年2025年","7至9月1至9月7至9月1至9月"],(1,3)))
             found={pair for header,pair in patterns if any(ph[i:i+len(header)]==header for i in range(len(ph)-len(header)+1))}
@@ -415,6 +449,8 @@ def extract(text,code):
                     owners=dates=True
             if code=="sh.601628":
                 owners=dates=china_life_header(section,src)
+            if code=="sh.601328":
+                owners=dates=bocom_header(section,src)
             group_pair=owners and dates
             if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
@@ -514,7 +550,10 @@ def extract(text,code):
                     vals=[("-"+v[1:-1]) if v.startswith("(") else v for v in match.groups()]
                     hits.append([format(Decimal(v.replace(",","").replace("−","-"))*scale,".2f") for v in vals[:2]])
                 continue
-            if code=="sh.601916" and section=="cash" and key=="operating_cash_flow" and group_pair and mixed_width==4 and mixed_pair==(0,1) and label=="现金流量净额" and i>0 and re.sub(r"\s+","",src[i-1])=="经营活动产生/(使用)的":
+            # This split-label layout is independently verified for two issuers.
+            # For BOCOM the section builder above has also verified every
+            # continuation's issuer, period, units and group/bank columns.
+            if code in ("sh.601916","sh.601328") and section=="cash" and key=="operating_cash_flow" and group_pair and mixed_width==4 and mixed_pair==(0,1) and label=="现金流量净额" and i>0 and re.sub(r"\s+","",src[i-1])=="经营活动产生/(使用)的":
                 tok=r"(?:\((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?\)|[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)"
                 def signed_four(payload):
                     match=re.fullmatch(r"\s*("+tok+r")\s{2,}("+tok+r")\s{2,}("+tok+r")\s{2,}("+tok+r")\s*",payload)
@@ -522,14 +561,27 @@ def extract(text,code):
                     return [Decimal((("-"+v[1:-1]) if v.startswith("(") else v).replace(",","").replace("−","-")) for v in match.groups()]
                 net=signed_four(line[m.start():])
                 subtotals={}
-                for row in src[:i]:
+                subtotal_order=[]
+                for row in (src if code=="sh.601328" else src[:i]):
                     found=re.fullmatch(r"\s*(经营活动现金流[入出]小计)\s{2,}(.*)",row)
                     if found:
+                        subtotal_order.append(found[1])
                         subtotals.setdefault(found[1],[]).append(signed_four(found[2]))
                 ins=subtotals.get("经营活动现金流入小计",[])
                 outs=subtotals.get("经营活动现金流出小计",[])
-                if net is not None and len(ins)==len(outs)==1 and ins[0] is not None and outs[0] is not None and all(v>=0 for v in ins[0]) and all(v<=0 for v in outs[0]) and all(x+y==z for x,y,z in zip(ins[0],outs[0],net)):
+                ordered=True
+                if code=="sh.601328":
+                    preceding=[re.sub(r"\s+","",row) for row in src[:i]]
+                    positions=[j for j,row in enumerate(preceding)
+                               if re.match(r"^经营活动现金流[入出]小计",row)]
+                    ordered=(subtotal_order==["经营活动现金流入小计","经营活动现金流出小计"]
+                             and len(positions)==2 and positions[-1]<i-1
+                             and not any(re.match(r"^[二三]、(?:投资|筹资)活动",row)
+                                         for row in preceding))
+                if ordered and net is not None and len(ins)==len(outs)==1 and ins[0] is not None and outs[0] is not None and all(v>=0 for v in ins[0]) and all(v<=0 for v in outs[0]) and all(x+y==z for x,y,z in zip(ins[0],outs[0],net)):
                     hits.append([format(v*scale,".2f") for v in net[:2]])
+                elif code=="sh.601328":
+                    raise ValueError("ambiguous/missing row operating_cash_flow")
                 continue
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])

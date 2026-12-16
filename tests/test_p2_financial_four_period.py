@@ -304,5 +304,98 @@ class ChinaLifeMixedPageTest(unittest.TestCase):
             extract(self.sample().replace("2026年1-9月 2025年1-9月","2025年1-9月 2026年1-9月"),"sh.601628")
 
 
+class BocomMixedPageTest(unittest.TestCase):
+    def sample(self):
+        issuer="交通银行股份有限公司"
+        unit="(除特别注明外,金额单位为人民币百万元)"
+        period="2026年1月1日至9月30日止期间"
+        years="2026年 2025年 2026年 2025年"
+        balance=[ "2026年9月30日",unit,"本集团 本行",years,"9月30日 12月31日 9月30日 12月31日"]
+        income=[period,unit,"本集团","7月1日至9月30日止3个月期间 1月1日至9月30日止9个月期间",years]
+        cash=[period,unit,"本集团 本行","2026年1月1日至 2025年1月1日至 2026年1月1日至 2025年1月1日至","9月30日止期间 "*4]
+        return "\n".join([
+            "601328 交通银行股份有限公司 2026年第三季度报告",
+            issuer,"合并资产负债表和资产负债表",*balance,
+            "资产总计  200  180  900  800",
+            issuer,"合并资产负债表和资产负债表(续)",*balance,
+            "负债合计  150  140  700  600",
+            issuer,"合并利润表",*income,
+            "营业收入  10  9  30  29",
+            issuer,"合并利润表(续)",*income,
+            "净利润  1  2  3  4",
+            issuer,"利润表",*income[:2],"本行",*income[3:],
+            "营业收入  50  49  80  79","净利润  9  8  7  6",
+            issuer,"合并现金流量表和现金流量表",*cash,
+            "经营活动产生的现金流量净额  5  4  9  8"])
+
+    def test_group_columns_and_continuation(self):
+        self.assertEqual(extract(self.sample(),"sh.601328"),dict(
+            revenue="30000000.00",prior_revenue="29000000.00",
+            net_profit="3000000.00",prior_net_profit="4000000.00",
+            operating_cash_flow="5000000.00",assets="200000000.00",liabilities="150000000.00"))
+
+    def test_reversed_ownership_rejected(self):
+        with self.assertRaisesRegex(ValueError,"unverified BOCOM statement header"):
+            extract(self.sample().replace("本集团 本行","本行 本集团"),"sh.601328")
+
+    def test_unverified_continuation_rejected(self):
+        t=self.sample().replace("合并资产负债表和资产负债表(续)","合并现金流量表和现金流量表(续)")
+        with self.assertRaisesRegex(ValueError,"unverified BOCOM"):
+            extract(t,"sh.601328")
+
+    def test_wrong_period_rejected(self):
+        with self.assertRaisesRegex(ValueError,"unverified BOCOM statement header"):
+            extract(self.sample().replace("2026年 2025年 2026年 2025年","2025年 2026年 2025年 2026年"),"sh.601328")
+
+
+    def wrapped_cash_sample(self):
+        text=self.sample().replace(
+            "经营活动产生的现金流量净额  5  4  9  8",
+            "经营活动现金流入小计  1,473,453  1,198,431  1,405,613  1,114,180")
+        header=text[text.index("交通银行股份有限公司\n合并现金流量表和现金流量表"):]
+        header=header.rsplit("\n",1)[0].replace("合并现金流量表和现金流量表",
+                                                "合并现金流量表和现金流量表(续)")
+        return "\n".join([text,header,
+            "经营活动现金流出小计  (1,260,822)  (1,066,974)  (1,228,546)  (1,002,214)",
+            "经营活动产生 / (使用) 的",
+            "现金流量净额  212,631  131,457  177,067  111,966",
+            header,"二、投资活动产生的现金流量:",
+            "投资活动产生 / (使用) 的","现金流量净额  77  78  79  80",
+            header,"三、筹资活动产生的现金流量:",
+            "筹资活动产生 / (使用) 的","现金流量净额  87  88  89  90"])
+
+    def test_split_operating_cash_across_verified_continuations(self):
+        self.assertEqual(extract(self.wrapped_cash_sample(),"sh.601328"),dict(
+            revenue="30000000.00",prior_revenue="29000000.00",
+            net_profit="3000000.00",prior_net_profit="4000000.00",
+            operating_cash_flow="212631000000.00",assets="200000000.00",liabilities="150000000.00"))
+
+    def test_split_cash_rejects_non_reconciling_bank_column(self):
+        with self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+            extract(self.wrapped_cash_sample().replace("177,067","177,068"),"sh.601328")
+
+    def test_split_cash_rejects_missing_operating_prefix(self):
+        with self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+            extract(self.wrapped_cash_sample().replace("经营活动产生 / (使用) 的","投资活动产生 / (使用) 的"),"sh.601328")
+
+    def test_split_cash_rejects_duplicate_operating_subtotal(self):
+        row="经营活动现金流入小计  1,473,453  1,198,431  1,405,613  1,114,180"
+        with self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+            extract(self.wrapped_cash_sample().replace(row,row+"\n"+row), "sh.601328")
+
+    def test_split_cash_rejects_bad_continuation_owner_order(self):
+        text=self.wrapped_cash_sample()
+        i=text.index("合并现金流量表和现金流量表(续)")
+        changed=text[:i]+text[i:].replace("本集团 本行","本行 本集团",1)
+        with self.assertRaisesRegex(ValueError,"unverified BOCOM statement header"):
+            extract(changed,"sh.601328")
+
+    def test_split_cash_rejects_operating_label_in_investing_block(self):
+        original=self.wrapped_cash_sample()
+        changed=original.replace("经营活动产生 / (使用) 的","二、投资活动产生的现金流量:\n经营活动产生 / (使用) 的",1)
+        with self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+            extract(changed,"sh.601328")
+
+
 if __name__ == "__main__":
     unittest.main()
