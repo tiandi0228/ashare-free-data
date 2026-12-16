@@ -35,10 +35,10 @@ from collector.p2_financial_full_market_early_layout_audit import PINS as EARLY
 PINS=PINS+EARLY
 TRIAGE="68a900f532c8fcfa4ed85e32923ca48ef000bb66848c9ea80172ae05f820623b"
 def run(baseline,paths,latest=False):
-    pin="ece4a4c225b819c83a4d259653698fea9da14a0225b6d0e96c7f84e5bca2eede" if latest else BASE
+    pin="633636e104278e154996631afa4ca2fc8304a2e0ca8281b1b9df04042061c63c" if latest else BASE
     ledger,q=read(baseline,pin,["ledger.json","queue.json"])
     if build(ledger)!=q:raise ValueError("wrong queue")
-    expected_counts=dict(missing_original=50,unattempted=0,parse_pending=66,review=0,values=3078) if latest else dict(missing_original=75,unattempted=0,parse_pending=81,review=0,values=3038)
+    expected_counts=dict(missing_original=50,unattempted=0,parse_pending=65,review=0,values=3079) if latest else dict(missing_original=75,unattempted=0,parse_pending=81,review=0,values=3038)
     if build(ledger)["counts"]!=expected_counts:raise ValueError("wrong baseline")
     baseline_pin=pin
     if len(paths)!=len(PINS):raise ValueError("archive count mismatch")
