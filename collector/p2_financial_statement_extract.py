@@ -94,6 +94,18 @@ def extract(text,code):
                 if between==[issuer]:skip.add(i)
                 break
         lines=[line for i,line in enumerate(lines) if i not in skip]
+    def bocom_header(section,raw,standalone=False):
+        h=[re.sub(r"\s+","",x) for x in raw[:16] if x.strip()]
+        unit="(除特别注明外,金额单位为人民币百万元)"
+        years="2026年2025年2026年2025年"
+        period="2026年1月1日至9月30日止期间"
+        if section=="balance":
+            expected=["2026年9月30日",unit,"本集团本行",years,"9月30日12月31日9月30日12月31日"]
+        elif section=="income":
+            expected=[period,unit,"本行" if standalone else "本集团","7月1日至9月30日止3个月期间1月1日至9月30日止9个月期间",years]
+        else:
+            expected=[period,unit,"本集团本行","2026年1月1日至2025年1月1日至2026年1月1日至2025年1月1日至","9月30日止期间"*4]
+        return h[:len(expected)]==expected
     def china_life_header(section, raw):
         h=[re.sub(r"\s+","",x) for x in raw[:15] if x.strip()]
         unit="(除特别注明外,金额单位为人民币百万元)"
@@ -182,6 +194,26 @@ def extract(text,code):
                     continue
                 heading=dual
                 s="合并及银行"+HEADINGS[dual][2:]
+        # Bank of Communications: explicitly verified group/bank columns,
+        # including each continuation and the standalone income boundary.
+        if code=="sh.601328":
+            dual=next((k for k,v in HEADINGS.items() if re.fullmatch(
+                (v if k=="income" else v+"和"+v[2:])+r"(?:\(续\))?",s)),None)
+            standalone=bool(re.fullmatch(r"利润表(?:\(续\))?",s))
+            if dual or standalone:
+                before=[re.sub(r"\s+","",x) for x in lines[max(0,i-4):i] if x.strip()]
+                if not before or before[-1]!="交通银行股份有限公司" or not bocom_header(dual or "income",lines[i+1:i+17],standalone):
+                    raise ValueError("unverified BOCOM statement header")
+                if standalone:
+                    if "income" not in sections or active not in ("income",None):
+                        raise ValueError("unverified BOCOM standalone boundary")
+                    active=None
+                    continue
+                if s.endswith("(续)"):
+                    if active!=dual or dual not in sections:raise ValueError("unverified BOCOM continuation")
+                    continue
+                heading=dual
+                if dual!="income":s="合并及银行"+HEADINGS[dual][2:]
         # New China Life: dated mixed statements with the continuation
         # marker on a separate line. Require the exact ownership/date
         # sequence on every page, including the continuation.
@@ -325,6 +357,8 @@ def extract(text,code):
                 (["合并合并","2026年2025年2026年2025年","7-9月7-9月1-9月1-9月"],(2,3)),
                 (["本期金额上期金额","项目","7-9月1-9月7-9月1-9月"],(1,3)),
             ]
+            if code=="sh.601328" and bocom_header("income",src):
+                patterns.append((["本集团","7月1日至9月30日止3个月期间1月1日至9月30日止9个月期间","2026年2025年2026年2025年"],(2,3)))
             if icbc:
                 patterns.append((["2026年2026年2025年2025年","7至9月1至9月7至9月1至9月"],(1,3)))
             found={pair for header,pair in patterns if any(ph[i:i+len(header)]==header for i in range(len(ph)-len(header)+1))}
@@ -415,6 +449,8 @@ def extract(text,code):
                     owners=dates=True
             if code=="sh.601628":
                 owners=dates=china_life_header(section,src)
+            if code=="sh.601328":
+                owners=dates=bocom_header(section,src)
             group_pair=owners and dates
             if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
