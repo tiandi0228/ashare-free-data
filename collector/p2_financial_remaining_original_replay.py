@@ -103,6 +103,25 @@ def run(baseline,paths,latest=False):
                                 for i in range(start,end)
                                 if re.search(r"经营活动|现金流量净额|现金净额|现金流量小计|现金流入小计|现金流出小计|现金净流",re.sub(r"\s+","",lines[i]))
                             ][:35]
+                    # BOCOM's exact cash net label was absent from the generic
+                    # context. Keep only bounded, numbered lines from verified
+                    # original cash pages; this is diagnostic, never admission.
+                    if r["code"]=="sh.601328" and str(e)=="ambiguous/missing row operating_cash_flow":
+                        lines=unicodedata.normalize("NFKC",t).splitlines()
+                        starts=[i for i,line in enumerate(lines) if re.fullmatch(r"合并现金流量表和现金流量表(?:\(续\))?",re.sub(r"\s+","",line))]
+                        pages=[]
+                        for start in starts[:8]:
+                            end=next((j for j in range(start+1,min(len(lines),start+180))
+                                      if re.fullmatch(r"合并现金流量表和现金流量表(?:\(续\))?",re.sub(r"\s+","",lines[j]))),min(len(lines),start+180))
+                            rows=[]
+                            for j in range(start+1,end):
+                                compact=re.sub(r"\s+","",lines[j])
+                                if re.search(r"经营活动|现金流量|现金净|现金流入|现金流出|净额|净流入|净流出|小计",compact):
+                                    rows.append(dict(line=j+1,row=lines[j][:300],
+                                        before=[x[:300] for x in lines[max(start,j-2):j]],
+                                        after=[x[:300] for x in lines[j+1:min(end,j+3)]]))
+                            pages.append(dict(title_line=start+1,header=[x[:300] for x in lines[start:start+10]],rows=rows[:40]))
+                        rec["bocom_cash_context"]=pages
                     # Collect only bounded financial row context from the
                     # same verified originals, without changing extraction.
                     key=str(e).removeprefix("ambiguous/missing row ")
