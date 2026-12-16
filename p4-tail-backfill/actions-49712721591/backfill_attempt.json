@@ -1,0 +1,104 @@
+{
+  "phase": "P4_FREE_TAIL_BACKFILL_ATTEMPT",
+  "requested_issuers": 8,
+  "batch_offset": 0,
+  "total_pending_issuers": 3191,
+  "source_missing_exit_observations": 13834,
+  "results": [
+    {
+      "code": "sh.600481",
+      "requested_start": "2026-10-21",
+      "requested_end": "2026-10-23",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "rows": 3,
+      "active": 3,
+      "vendor_suspended": 0,
+      "sha256": "33b9a8ce98ba75d5e4a9a0b0c0b297525ddedf8db20b715cf83ba7a9e7d7f138",
+      "filename": "sh_600481_tail.csv"
+    },
+    {
+      "code": "sh.600482",
+      "requested_start": "2026-10-21",
+      "requested_end": "2026-10-23",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "rows": 3,
+      "active": 3,
+      "vendor_suspended": 0,
+      "sha256": "54a0f686d54b996a04e1641d66000319ebe082d7e93d6c8fc7796a2cad34e439",
+      "filename": "sh_600482_tail.csv"
+    },
+    {
+      "code": "sh.600483",
+      "requested_start": "2026-10-21",
+      "requested_end": "2026-10-23",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "rows": 3,
+      "active": 3,
+      "vendor_suspended": 0,
+      "sha256": "74d8af15826edd266b6fa0b5785c2c08b8e2a21cd3522c6b9f82fa5021e55b3f",
+      "filename": "sh_600483_tail.csv"
+    },
+    {
+      "code": "sh.600486",
+      "requested_start": "2026-10-21",
+      "requested_end": "2026-10-23",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "rows": 3,
+      "active": 3,
+      "vendor_suspended": 0,
+      "sha256": "e51eb6d3d72e9eda6f01244c3849bd82eb5e6ee041a381ffa2d86d58b5914648",
+      "filename": "sh_600486_tail.csv"
+    },
+    {
+      "code": "sh.600487",
+      "requested_start": "2026-10-21",
+      "requested_end": "2026-10-23",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "rows": 3,
+      "active": 3,
+      "vendor_suspended": 0,
+      "sha256": "e30f5dc220806c63ee887933e3ad20b67836819282ef11d57e4aa39b1b388811",
+      "filename": "sh_600487_tail.csv"
+    },
+    {
+      "code": "sh.600488",
+      "requested_start": "2026-10-21",
+      "requested_end": "2026-10-23",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "rows": 3,
+      "active": 3,
+      "vendor_suspended": 0,
+      "sha256": "8494925b433e454f24cb8791b8d0ed7968b39ceea11951c27faec87d875c7896",
+      "filename": "sh_600488_tail.csv"
+    },
+    {
+      "code": "sh.600489",
+      "requested_start": "2026-10-21",
+      "requested_end": "2026-10-23",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "rows": 3,
+      "active": 3,
+      "vendor_suspended": 0,
+      "sha256": "23ca8b100ba7479aacc480a49f0ffdb7df810b09d4fe6b6119bc575126c2f1e0",
+      "filename": "sh_600489_tail.csv"
+    },
+    {
+      "code": "sh.600490",
+      "requested_start": "2026-10-21",
+      "requested_end": "2026-10-23",
+      "status": "OBSERVED_RESEARCH_ONLY",
+      "rows": 3,
+      "active": 3,
+      "vendor_suspended": 0,
+      "sha256": "7f25120fa8382d1a5ac428f45d63dcb480884c7330e76558e92f0127039895ec",
+      "filename": "sh_600490_tail.csv"
+    }
+  ],
+  "successful_issuers": 8,
+  "recovered_target_rows": 24,
+  "source_archive_unchanged": true,
+  "historical_PIT_verified": false,
+  "official_halt_verified": false,
+  "trade_gate": "BLOCKED",
+  "orders": []
+}
