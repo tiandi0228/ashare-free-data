@@ -304,5 +304,49 @@ class ChinaLifeMixedPageTest(unittest.TestCase):
             extract(self.sample().replace("2026年1-9月 2025年1-9月","2025年1-9月 2026年1-9月"),"sh.601628")
 
 
+class BocomMixedPageTest(unittest.TestCase):
+    def sample(self):
+        issuer="交通银行股份有限公司"
+        unit="(除特别注明外,金额单位为人民币百万元)"
+        period="2026年1月1日至9月30日止期间"
+        years="2026年 2025年 2026年 2025年"
+        balance=[ "2026年9月30日",unit,"本集团 本行",years,"9月30日 12月31日 9月30日 12月31日"]
+        income=[period,unit,"本集团","7月1日至9月30日止3个月期间 1月1日至9月30日止9个月期间",years]
+        cash=[period,unit,"本集团 本行","2026年1月1日至 2025年1月1日至 2026年1月1日至 2025年1月1日至","9月30日止期间 "*4]
+        return "\n".join([
+            "601328 交通银行股份有限公司 2026年第三季度报告",
+            issuer,"合并资产负债表和资产负债表",*balance,
+            "资产总计  200  180  900  800",
+            issuer,"合并资产负债表和资产负债表(续)",*balance,
+            "负债合计  150  140  700  600",
+            issuer,"合并利润表",*income,
+            "营业收入  10  9  30  29",
+            issuer,"合并利润表(续)",*income,
+            "净利润  1  2  3  4",
+            issuer,"利润表",*income[:2],"本行",*income[3:],
+            "营业收入  50  49  80  79","净利润  9  8  7  6",
+            issuer,"合并现金流量表和现金流量表",*cash,
+            "经营活动产生的现金流量净额  5  4  9  8"])
+
+    def test_group_columns_and_continuation(self):
+        self.assertEqual(extract(self.sample(),"sh.601328"),dict(
+            revenue="30000000.00",prior_revenue="29000000.00",
+            net_profit="3000000.00",prior_net_profit="4000000.00",
+            operating_cash_flow="5000000.00",assets="200000000.00",liabilities="150000000.00"))
+
+    def test_reversed_ownership_rejected(self):
+        with self.assertRaisesRegex(ValueError,"unverified BOCOM statement header"):
+            extract(self.sample().replace("本集团 本行","本行 本集团"),"sh.601328")
+
+    def test_unverified_continuation_rejected(self):
+        t=self.sample().replace("合并资产负债表和资产负债表(续)","合并现金流量表和现金流量表(续)")
+        with self.assertRaisesRegex(ValueError,"unverified BOCOM"):
+            extract(t,"sh.601328")
+
+    def test_wrong_period_rejected(self):
+        with self.assertRaisesRegex(ValueError,"unverified BOCOM statement header"):
+            extract(self.sample().replace("2026年 2025年 2026年 2025年","2025年 2026年 2025年 2026年"),"sh.601328")
+
+
 if __name__ == "__main__":
     unittest.main()
