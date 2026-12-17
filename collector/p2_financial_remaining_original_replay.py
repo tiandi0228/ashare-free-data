@@ -127,13 +127,23 @@ def run(baseline,paths,latest=False):
                     key=str(e).removeprefix("ambiguous/missing row ")
                     pattern={"net_profit":r"净利润|净亏损",
                              "operating_cash_flow":r"经营活动产生的现金流量净额|经营活动.*现金流量净额",
-                             "assets":r"资产总计","liabilities":r"负债合计",
+                             "assets":r"资产总计|资产总额|资产合计|总资产|流动资产合计|负债合计|负债总额|负债总计|权益合计|权益总计","liabilities":r"负债合计|负债总额|负债总计|总负债|流动负债合计|资产总计|资产总额|资产合计|股东权益合计|所有者权益合计",
                              "revenue":r"营业(?:总)?收入"}.get(key)
+                    if key in ("assets","liabilities"):
+                        # Preserve bounded original balance headings and totals
+                        # even with label aliases and two-panel print layouts.
+                        lines=unicodedata.normalize("NFKC",t).splitlines()
+                        rec["balance_title_context"]=[
+                            dict(line=i+1,title=line[:300],before=[x[:300] for x in lines[max(0,i-4):i]],
+                                 after=[x[:300] for x in lines[i+1:i+13]])
+                            for i,line in enumerate(lines)
+                            if len(re.sub(r"\s+","",line))<=80 and re.search(r"资产负债表",re.sub(r"\s+","",line))
+                        ][:20]
                     if pattern:
                         lines=unicodedata.normalize("NFKC",t).splitlines()
                         rec["failed_row_context"]=[
                             dict(line=i+1,row=line[:300],
-                                 before=[x[:300] for x in lines[max(0,i-(18 if key=='revenue' else 3)):i]],
+                                 before=[x[:300] for x in lines[max(0,i-(18 if key=='revenue' else 5 if key in ('assets','liabilities') else 3)):i]],
                                  after=[x[:300] for x in lines[i+1:i+4]])
                             for i,line in enumerate(lines)
                             if re.search(pattern,re.sub(r"\s+","",line))
