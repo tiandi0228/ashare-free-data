@@ -621,6 +621,147 @@ def extract(text,code):
                     or net!=tuple(a+b for a,b in zip(owner,minority))):
                     fail()
                 return [format(v*scale,".2f") for v in net]
+        # Five additional Q3 split-label layouts. The original layout
+        # determines the row structure; the numbers must come from the
+        # statement and reconcile in both cumulative periods.
+        wrapped_profit={
+            "sh.603055":("浙江台华新材料集团股份有限公司","9/18"),
+            "sh.603062":("麦加芯彩新材料科技(上海)股份有限公司",None),
+            "sh.603879":("永悦科技股份有限公司","10/13"),
+            "sz.000757":("四川浩物机电股份有限公司","9"),
+            "sz.002176":("江西特种电机股份有限公司","8"),
+        }
+        if section=="income" and key=="net_profit" and code in wrapped_profit:
+            issuer,page=wrapped_profit[code]
+            cp=lambda x:re.sub(r"\s+","",x)
+            raw=[x for x in src if x.strip()]
+            net_prefix="五、净利润(净亏损以“-”号"
+            total_prefix="四、利润总额(亏损总额以“-”"
+            starts=[j for j,x in enumerate(raw) if cp(x).startswith("五、净利润")]
+            split=any(cp(raw[j]).startswith(net_prefix) and not cp(raw[j]).startswith(net_prefix+"填列)") for j in starts)
+            if split:
+                def fail_wrap():
+                    raise ValueError("ambiguous/missing row net_profit")
+                sh=code.startswith("sh.")
+                title=section_titles["income"]
+                hs=[cp(x) for x in raw[:8]]
+                if sh:
+                    header=["2026年1—9月","编制单位:"+issuer,
+                            "单位:元币种:人民币审计类型:未经审计",
+                            "2026年前三季度2025年前三季度","项目","(1-9月)(1-9月)"]
+                    header_ok=title=="合并利润表" and hs[:6]==header
+                else:
+                    header=["单位:元","项目本期发生额上期发生额"]
+                    # Jiangte's first statement page breaks within its
+                    # header; require the actual issuer at that boundary.
+                    if code=="sz.002176":
+                        header=["单位:元","7",issuer+"2026年第三季度报告",header[1]]
+                    header_ok=title=="2、合并年初到报告期末利润表" and hs[:len(header)]==header
+                if not header_ok or mixed_layout or period_pair is not None or four_periods or scale!=Decimal(1):
+                    fail_wrap()
+                totals=[j for j,x in enumerate(raw) if cp(x).startswith(total_prefix)]
+                taxes=[j for j,x in enumerate(raw) if cp(x).startswith("减:所得税费用")]
+                owners=[j for j,x in enumerate(raw) if cp(x)=="(二)按所有权归属分类"]
+                if not all(len(v)==1 for v in (starts,totals,taxes,owners)):
+                    fail_wrap()
+                a=totals[0]
+                ends=[j for j in range(a+1,min(a+32,len(raw))) if cp(raw[j]).startswith("六、其他综合收益的税后净额")]
+                if len(ends)!=1 or not a<taxes[0]<starts[0]<owners[0]<ends[0]:
+                    fail_wrap()
+                block=raw[a:ends[0]]
+                k=0
+                def take():
+                    nonlocal k
+                    if k>=len(block):
+                        fail_wrap()
+                    line=block[k]
+                    k+=1
+                    return line
+                def expect(label):
+                    if cp(take())!=label:
+                        fail_wrap()
+                def amounts(label="",width=2):
+                    line=take()
+                    pair=exact_amount_row(line,label,width) if label else exact_amount_row("金额  "+line.strip(),"金额",width)
+                    if pair is None:
+                        fail_wrap()
+                    return pair
+                def page_break():
+                    expect(page)
+                    expect(issuer+"2026年第三季度报告")
+                def total_split(prefix,suffix):
+                    expect(prefix)
+                    pair=amounts()
+                    expect(suffix)
+                    return pair
+                if code=="sh.603062":
+                    prior=amounts(total_prefix+"号",1)[0]
+                    total=(amounts(width=1)[0],prior)
+                    expect("填列)")
+                elif code=="sz.000757":
+                    total=total_split(total_prefix+"号填","列)")
+                elif code=="sz.002176":
+                    total=total_split(total_prefix+"号","填列)")
+                else:
+                    total=total_split(total_prefix,"号填列)")
+                tax=amounts("减:所得税费用")
+                if code=="sh.603062":
+                    prior=amounts(net_prefix+"填",1)[0]
+                    net=(amounts(width=1)[0],prior)
+                    expect("列)")
+                elif sh:
+                    net=total_split(net_prefix,"填列)")
+                else:
+                    net=amounts(net_prefix+"填")
+                    page_break()
+                    expect("列)")
+                expect("(一)按经营持续性分类")
+                continuing_suffix={"sh.603062":("净亏损","以“-”号填列)"),
+                                   "sh.603055":("净亏","损以“-”号填列)"),
+                                   "sh.603879":("净亏","损以“-”号填列)")}
+                loss,suffix=continuing_suffix.get(code,("净亏损以","“-”号填列)"))
+                expect("1.持续经营净利润("+loss)
+                continuing=amounts()
+                expect(suffix)
+                expect("2.终止经营净利润("+loss)
+                expect(suffix)
+                if code=="sh.603879":
+                    page_break()
+                expect("(二)按所有权归属分类")
+                if code in ("sh.603055","sh.603879"):
+                    expect("1.归属于母公司股东的")
+                    owner=amounts()
+                    expect("净利润(净亏损以“-”号填列)")
+                    if code=="sh.603055":
+                        page_break()
+                    expect("2.少数股东损益(净亏损")
+                    minority=amounts()
+                    expect("以“-”号填列)")
+                elif code=="sh.603062":
+                    expect("1.归属于母公司股东的净利")
+                    owner=amounts()
+                    expect("润(净亏损以“-”号填列)")
+                    expect("2.少数股东损益(净亏损以")
+                    expect("“-”号填列)")
+                    # The row is explicitly present with no values. This
+                    # case is accepted only if owner equals total net.
+                    minority=(Decimal(0),Decimal(0))
+                else:
+                    expect("1.归属于母公司股东的净利润")
+                    owner=amounts()
+                    expect("(净亏损以“-”号填列)")
+                    if code=="sz.000757":
+                        expect("2.少数股东损益(净亏损以")
+                        expect("“-”号填列)")
+                        minority=(Decimal(0),Decimal(0))
+                    else:
+                        expect("2.少数股东损益(净亏损以“-”")
+                        minority=amounts()
+                        expect("号填列)")
+                if (k!=len(block) or net!=continuing or net!=tuple(x-y for x,y in zip(total,tax))
+                    or net!=tuple(x+y for x,y in zip(owner,minority))):
+                    fail_wrap()
+                return [format(v*scale,".2f") for v in net]
         # Exact original balance layouts. Keep all values in Decimal and
         # validate both reporting dates, complete amounts, and accounting
         # identities before selecting either consolidated total.
