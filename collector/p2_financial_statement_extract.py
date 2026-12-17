@@ -276,6 +276,18 @@ def extract(text,code):
                 if k in ("income","cash") and re.fullmatch(numbered+v+r"2026年1[-—–]9月",s):
                     heading=k
                     break
+        # Agricultural Bank has separate bank-only profit statements.
+        # Only the observed issuer/date/unit/current-prior header can end
+        # consolidated scope; a bare bank title is not sufficient.
+        if code=="sh.601288" and active=="income" and s=="银行利润表":
+            before=[re.sub(r"\s+","",x) for x in lines[max(0,i-4):i] if x.strip()]
+            after=[re.sub(r"\s+","",x) for x in lines[i+1:i+10] if x.strip()]
+            expected=["2026年1月1日至9月30日止期间","(除另有注明外,金额单位均为人民币百万元)",
+                      "截至9月30日止3个月截至9月30日止9个月","2026年2025年2026年2025年"]
+            if not before or before[-1]!="中国农业银行股份有限公司" or after[:4]!=expected:
+                raise ValueError("unverified ABC bank income boundary")
+            active=None
+            continue
         # Explicit standalone unaudited statements end consolidated scope.
         if active and re.fullmatch(r"未经审计(?:资产负债表|利润表|现金流量表)",s):
             active=None
@@ -547,8 +559,25 @@ def extract(text,code):
             # Fallback for financial-sector statements that disclose only
             # an explicit operating revenue total. Never override a unique
             # ordinary revenue row or choose among competing totals.
-            if key=="revenue" and (label=="营业总收入" or (code in ("sh.601318","sz.002936") and label=="营业收入合计")):
+            if key=="revenue" and (label=="营业总收入" or (code in ("sh.601318","sz.002936","sh.600036") and label=="营业收入合计")):
                 vals=NUM.findall(line[m.start():])
+                # CMB's exact consolidated subtotal: reconcile net interest,
+                # net fees and other net income in every displayed period.
+                if code=="sh.600036":
+                    tok=r"(?:\d{1,3}(?:,\d{3})+|\d+)"
+                    def amounts(payload,width):
+                        match=re.fullmatch(r"\s*"+r"\s{2,}".join(["("+tok+")"]*width)+r"\s*",payload)
+                        return tuple(Decimal(v.replace(",","")) for v in match.groups()) if match else None
+                    total=amounts(line[m.start():],4)
+                    pieces=[]
+                    for part in ("净利息收入","净手续费及佣金收入","其他净收入小计"):
+                        matched=[amounts(x[part_match.end():],4) for x in src[:i]
+                                 if (part_match:=re.match(r"^\s*"+part+r"(?=\s)",x))]
+                        if len(matched)!=1 or matched[0] is None:break
+                        pieces.append(matched[0])
+                    if (label!="营业收入合计" or period_pair!=(0,1) or scale!=Decimal(1000000)
+                        or len(pieces)!=3 or total is None or total!=tuple(map(sum,zip(*pieces)))):
+                        raise ValueError("ambiguous/missing row revenue")
                 if group_pair and len(vals)==mixed_width and not re.search(r"[()]",line[m.start():]):
                     vals=[vals[j] for j in mixed_pair]
                 elif mixed_layout:
@@ -673,7 +702,34 @@ def extract(text,code):
                         m=re.fullmatch(r"\s*营业收入\s{2,}([\d,]+)\s{2,}([\d,]+)\s{2,}[-\d.]+\s{2,}([\d,]+)\s{2,}([\d,]+)\s{2,}[-\d.]+\s*",line)
                         if m:matches.append(tuple(Decimal(v.replace(",",""))*scale for v in m.groups()[2:]))
                     bank_total_verified=matches==[(current,prior)]
-            if explicit_year_pair or period_pair is not None or four_periods or (cumulative_title and generic_pair) or summary_verified or bank_total_verified:
+            # Independently scoped original-specific cumulative total rows.
+            hs=[re.sub(r"\s+","",x) for x in src[:15] if x.strip()]
+            title=section_titles.get("income","")
+            original_total_verified=False
+            if code=="sh.601319" and title=="(二)2026年1-9月和2025年1-9月的合并利润表" and scale==Decimal(1000000):
+                original_total_verified=hs[:3]==["(除另有注明外,金额单位均为人民币百万元)",
+                    "截至2026年9月截至2025年9月","30日止九个月期间30日止九个月期间"]
+            if code=="sz.002807" and title=="合并利润表2026年1-9月" and scale==Decimal(1000):
+                original_total_verified=hs[:2]==["(除特别注明外,金额单位均为人民币千元)","项目本期金额上期金额"]
+            if code=="sz.002936" and group_pair and scale==Decimal(1000) and mixed_pair==(0,1):
+                expected=["本集团本行","自2026年1月自2025年1月自2026年1月自2025年1月",
+                          "1日至2026年1日至2025年1日至2026年1日至2025年",
+                          "9月30日止"*4,"9个月期间"*4]
+                original_total_verified=any(hs[j:j+len(expected)]==expected for j in range(len(hs)-len(expected)+1))
+            if code=="sz.002839" and title=="2、合并利润表(未经审计)" and generic_pair and scale==Decimal(1):
+                issuer="编制单位:江苏张家港农村商业银行股份有限公司"
+                summary_header=["本报告期本报告期比上年同年初至报告期末年初至报告期末比",
+                                "项目","(7-9月)期增减(1-9月)上年同期增减"]
+                compact_summary=[re.sub(r"\s+","",x) for x in text.splitlines()[:100] if x.strip()]
+                matches=[]
+                for j in range(3,len(compact_summary)):
+                    if compact_summary[j-3:j]!=summary_header:continue
+                    m=re.fullmatch(r"营业收入([\d,]+\.\d{2})(-?[\d]+\.\d{2})%([\d,]+\.\d{2})(-?[\d]+\.\d{2})%",compact_summary[j])
+                    if m:matches.append((Decimal(m[3].replace(",","")),Decimal(m[4])))
+                current,prior=map(Decimal,total_revenue_hits[0])
+                original_total_verified=(hs[:3]==[issuer,"单位:人民币元","项目本期发生额上期发生额"]
+                    and prior>0 and matches==[(current,((current/prior-1)*100).quantize(Decimal("0.01")))])
+            if explicit_year_pair or period_pair is not None or four_periods or (cumulative_title and generic_pair) or summary_verified or bank_total_verified or original_total_verified:
                 hits=total_revenue_hits
         # ICBC repeats consolidated profit in the comprehensive income
         # continuation and cash flow in the reconciliation appendix.
