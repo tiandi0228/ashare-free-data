@@ -629,5 +629,104 @@ class BalanceTotalEvidenceTest(unittest.TestCase):
                 extract(text.replace(old,new),"sz.000601")
 
 
+class SplitProfitEvidenceTest(unittest.TestCase):
+    def original(self, code, issuer, unit, rows):
+        return "\n".join([
+            code[-6:]+" 2026年第三季度报告",
+            "合并资产负债表", "单位:人民币元",
+            "资产总计  200,000  180,000",
+            "负债合计  150,000  140,000",
+            "合并利润表", "2026 年 1—9 月",
+            "编制单位:"+issuer,
+            "单位:"+unit+" 币种:人民币 审计类型:未经审计",
+            "2026 年前三季度  2025 年前三季度",
+            "项目", "(1-9 月)  (1-9 月)",
+            "其中:营业收入  103,100  100,668",
+            *rows,
+            "六、其他综合收益的税后净额  -78  -2",
+            "合并现金流量表", "单位:人民币元",
+            "经营活动产生的现金流量净额  5,000  4,000",
+        ])
+
+    def csa(self):
+        return self.original("sh.600029","中国南方航空股份有限公司","百万元",[
+            "四、利润总额(亏损总额以“-”  -1,872  6,093",
+            "号填列)",
+            "减:所得税费用  1,485  2,097",
+            "五、净利润(净亏损以“-”号填  -3,357  3,996",
+            "9 / 12", "", "中国南方航空股份有限公司2026 年第三季度报告",
+            "", "列)", "(一)按经营持续性分类",
+            "1.持续经营净利润(净亏  -3,357  3,996",
+            "损以“-”号填列)", "2.终止经营净利润(净亏",
+            "损以“-”号填列)", "(二)按所有权归属分类",
+            "1.归属于母公司股东的净  -4,305  2,307",
+            "利润(净亏损以“-”号填列)",
+            "2.少数股东损益(净亏损  948  1,689",
+            "以“-”号填列)",
+        ])
+
+    def split(self, code):
+        # Observed page layouts, with figures deliberately changed to
+        # exercise structural extraction rather than memorized constants.
+        issuer=("中再资源环境股份有限公司" if code=="sh.600217"
+                else "甘肃蓝科石化高新装备股份有限公司")
+        total=("四、利润总额(亏损总额以“-”号\n  -1,100.00  2,200.00"
+               if code=="sh.600217" else
+               "四、利润总额(亏损总额以“-”号  2,200.00\n  -1,100.00")
+        return self.original(code,issuer,"元",[
+            total, "填列)", "减:所得税费用  -100.00  200.00",
+            "五、净利润(净亏损以“-”号填  2,000.00", "  -1,000.00", "列)",
+            "(一)按经营持续性分类", "1.持续经营净利润(净亏损",
+            "  -1,000.00  2,000.00", "以“-”号填列)",
+            "2.终止经营净利润(净亏损", "以“-”号填列)",
+            "(二)按所有权归属分类", "1.归属于母公司股东的净利",
+            "  -1,200.00  1,500.00", "润(净亏损以“-”号填列)",
+            "2.少数股东损益(净亏损以", "  200.00  500.00", "“-”号填列)",
+        ])
+
+    def test_csa_page_break_and_unit(self):
+        v=extract(self.csa(),"sh.600029")
+        self.assertEqual((v["net_profit"],v["prior_net_profit"]),
+                         ("-3357000000.00","3996000000.00"))
+
+    def test_split_columns_new_signed_amounts(self):
+        for code in ("sh.600217","sh.601798"):
+            with self.subTest(code=code):
+                v=extract(self.split(code),code)
+                self.assertEqual((v["net_profit"],v["prior_net_profit"]),
+                                 ("-1000.00","2000.00"))
+
+    def test_reject_conflicting_rows_and_column_order(self):
+        for code in ("sh.600217","sh.601798"):
+            doc=self.split(code)
+            for old,new in (
+                ("2026 年前三季度  2025 年前三季度","2025 年前三季度  2026 年前三季度"),
+                ("2,000.00\n  -1,000.00","-1,000.00\n  2,000.00"),
+                ("-1,200.00  1,500.00","1,500.00  -1,200.00"),
+                ("-100.00  200.00","-101.00  200.00"),
+                ("  -1,000.00  2,000.00","  1,000.00  2,000.00"),
+                ("200.00  500.00","201.00  500.00"),
+                ("润(净亏损以“-”号填列)","其他利润"),
+                ("(二)按所有权归属分类","(二)按所有权归属分类\n(二)按所有权归属分类"),
+                ("2.终止经营净利润(净亏损","2.终止经营净利润(净亏损  10.00  20.00"),
+                ("五、净利润(净亏损以“-”号填  2,000.00","五、净利润(净亏损以“-”号填  2,000.00  3,000.00"),
+            ):
+                with self.subTest(code=code,old=old):
+                    self.assertNotEqual(doc,doc.replace(old,new))
+                    with self.assertRaisesRegex(ValueError,"row net_profit"):
+                        extract(doc.replace(old,new),code)
+
+    def test_reject_csa_unexpected_page_content(self):
+        doc=self.csa()
+        for old,new in (
+            ("9 / 12","9 / 12\n额外金额  100  200"),
+            ("中国南方航空股份有限公司2026 年第三季度报告","其他公司2026 年第三季度报告"),
+            ("948  1,689","949  1,689"),
+            ("-4,305  2,307","2,307  -4,305"),
+        ):
+            with self.subTest(old=old),self.assertRaisesRegex(ValueError,"row net_profit"):
+                extract(doc.replace(old,new),"sh.600029")
+
+
 if __name__ == "__main__":
     unittest.main()

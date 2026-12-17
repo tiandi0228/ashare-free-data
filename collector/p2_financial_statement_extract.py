@@ -502,6 +502,125 @@ def extract(text,code):
             m=re.fullmatch(r"\s*"+re.escape(label)+r"\s{2,}"+r"\s{2,}".join(["("+tok+")"]*width)+r"\s*",raw)
             if not m:return None
             return tuple(Decimal((("-"+v[1:-1]) if v.startswith("(") else v).replace(",","").replace("−","-")) for v in m.groups())
+        # Q3 originals with line-wrapped net profit labels. Read signed
+        # values from the document, not a hard-coded issuer amount table.
+        # Require both accounting identities and the repeated continuing
+        # profit pair, plus exact labels/period order and row boundaries.
+        split_issuers={
+            "sh.600029":("中国南方航空股份有限公司","百万元"),
+            "sh.600217":("中再资源环境股份有限公司","元"),
+            "sh.601798":("甘肃蓝科石化高新装备股份有限公司","元"),
+        }
+        if section=="income" and key=="net_profit" and code in split_issuers:
+            issuer,unit=split_issuers[code]
+            compact=lambda x:re.sub(r"\s+","",x)
+            start_label="五、净利润(净亏损以“-”号填"
+            starts=[i for i,x in enumerate(src) if compact(x).startswith(start_label)]
+            # Leave existing complete-row extraction unchanged, but never
+            # let a malformed split row fall through to a looser heuristic.
+            if any(not compact(src[i]).startswith(start_label+"列)") for i in starts):
+                def fail():
+                    raise ValueError("ambiguous/missing row net_profit")
+                hs=[compact(x) for x in src[:15] if x.strip()]
+                expected=["2026年1—9月","编制单位:"+issuer,
+                          "单位:"+unit+"币种:人民币审计类型:未经审计",
+                          "2026年前三季度2025年前三季度","项目","(1-9月)(1-9月)"]
+                if mixed_layout or period_pair is not None or four_periods or hs[:6]!=expected:
+                    fail()
+                # A single consecutive block, bounded by total profit and
+                # other comprehensive income. Do not scan across sections.
+                raw=[x for x in src if x.strip()]
+                total_start="四、利润总额(亏损总额以“-”"
+                total_idx=[i for i,x in enumerate(raw) if compact(x).startswith(total_start)]
+                net_idx=[i for i,x in enumerate(raw) if compact(x).startswith("五、净利润")]
+                owner_idx=[i for i,x in enumerate(raw) if compact(x)=="(二)按所有权归属分类"]
+                tax_idx=[i for i,x in enumerate(raw) if compact(x).startswith("减:所得税费用")]
+                if not all(len(v)==1 for v in (total_idx,net_idx,owner_idx,tax_idx)):
+                    fail()
+                a=total_idx[0]
+                ends=[i for i in range(a+1,min(a+30,len(raw))) if compact(raw[i]).startswith("六、其他综合收益的税后净额")]
+                if len(ends)!=1:
+                    fail()
+                block=raw[a:ends[0]]
+                # Exactly one observed page header interruption is permitted
+                # for CSA; consume it only between the net row and suffix.
+                if code=="sh.600029":
+                    break_idx=[i for i,x in enumerate(block) if re.fullmatch(r"\d+/\d+",compact(x))]
+                    if len(break_idx)==1:
+                        j=break_idx[0]
+                        if (j!=4 or j+2>=len(block) or compact(block[j+1])!=issuer+"2026年第三季度报告"
+                            or compact(block[j+2])!="列)"):
+                            fail()
+                        del block[j:j+2]
+                    elif break_idx:
+                        fail()
+                # Full matching of labels and numeric-only lines. Decimal
+                # values retain signs. For the vertically split cases, the
+                # prior column is on the label line and current is below;
+                # the continuing/ownership pairs must independently agree.
+                def values(line,label,width):
+                    result=exact_amount_row(line,label,width) if label else exact_amount_row("金额  "+line.strip(),"金额",width)
+                    if result is None:
+                        fail()
+                    return result
+                def label(line,expected):
+                    if compact(line)!=expected:
+                        fail()
+                try:
+                    if code=="sh.600029":
+                        if len(block)!=15:
+                            fail()
+                        total=values(block[0],total_start,2)
+                        label(block[1],"号填列)")
+                        tax=values(block[2],"减:所得税费用",2)
+                        net=values(block[3],start_label,2)
+                        label(block[4],"列)")
+                        label(block[5],"(一)按经营持续性分类")
+                        continued=values(block[6],"1.持续经营净利润(净亏",2)
+                        label(block[7],"损以“-”号填列)")
+                        label(block[8],"2.终止经营净利润(净亏")
+                        label(block[9],"损以“-”号填列)")
+                        label(block[10],"(二)按所有权归属分类")
+                        owner=values(block[11],"1.归属于母公司股东的净",2)
+                        label(block[12],"利润(净亏损以“-”号填列)")
+                        minority=values(block[13],"2.少数股东损益(净亏损",2)
+                        label(block[14],"以“-”号填列)")
+                    else:
+                        # 中再 has a two-column total value row below its
+                        # label, while 蓝科's prior/current columns split.
+                        total_prefix=total_start+"号"
+                        if code=="sh.600217":
+                            label(block[0],total_prefix)
+                            total=values(block[1],"",2)
+                        else:
+                            prior=values(block[0],total_prefix,1)[0]
+                            total=(values(block[1],"",1)[0],prior)
+                        label(block[2],"填列)")
+                        tax=values(block[3],"减:所得税费用",2)
+                        prior=values(block[4],start_label,1)[0]
+                        net=(values(block[5],"",1)[0],prior)
+                        label(block[6],"列)")
+                        label(block[7],"(一)按经营持续性分类")
+                        label(block[8],"1.持续经营净利润(净亏损")
+                        continued=values(block[9],"",2)
+                        label(block[10],"以“-”号填列)")
+                        label(block[11],"2.终止经营净利润(净亏损")
+                        label(block[12],"以“-”号填列)")
+                        label(block[13],"(二)按所有权归属分类")
+                        label(block[14],"1.归属于母公司股东的净利")
+                        owner=values(block[15],"",2)
+                        label(block[16],"润(净亏损以“-”号填列)")
+                        label(block[17],"2.少数股东损益(净亏损以")
+                        minority=values(block[18],"",2)
+                        label(block[19],"“-”号填列)")
+                        if len(block)!=20:
+                            fail()
+                except IndexError:
+                    fail()
+                if (net!=continued or net!=tuple(a-b for a,b in zip(total,tax))
+                    or net!=tuple(a+b for a,b in zip(owner,minority))):
+                    fail()
+                return [format(v*scale,".2f") for v in net]
         # Exact original balance layouts. Keep all values in Decimal and
         # validate both reporting dates, complete amounts, and accounting
         # identities before selecting either consolidated total.
