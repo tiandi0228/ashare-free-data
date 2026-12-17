@@ -455,6 +455,24 @@ def extract(text,code):
             if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
         hits=[]
+        # Pinned 600874 original: the total's numeric row precedes its label.
+        # Require both period sums to agree with unique explicit subtotals.
+        if code=="sh.600874" and section=="balance" and key=="liabilities" and not mixed_layout and n==2:
+            def exact_pair(payload):
+                tok=r"(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}"
+                m=re.fullmatch(r"\s*("+tok+r")\s{2,}("+tok+r")\s*",payload)
+                return tuple(Decimal(v.replace(",","")) for v in m.groups()) if m else None
+            def subtotal(label):
+                matches=[exact_pair(re.sub(r"^\s*"+label,r"",x)) for x in src if re.match(r"^\s*"+label+r"\s+",x)]
+                return matches[0] if len(matches)==1 else None
+            current=subtotal("流动负债合计")
+            noncurrent=subtotal("非流动负债合计")
+            for j in range(2,len(src)):
+                if re.sub(r"\s+","",src[j])!="负债合计":continue
+                if not re.match(r"^\s*非流动负债合计\s+",src[j-2]):continue
+                pair=exact_pair(src[j-1])
+                if pair is not None and current is not None and noncurrent is not None and pair==tuple(a+b for a,b in zip(current,noncurrent)):
+                    hits.append([format(v*scale,".2f") for v in pair])
         total_revenue_hits=[]
         pending=None
         for i,line in enumerate(src):

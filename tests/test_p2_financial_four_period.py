@@ -397,5 +397,27 @@ class BocomMixedPageTest(unittest.TestCase):
             extract(changed,"sh.601328")
 
 
+class LiabilityWrapTest(unittest.TestCase):
+    def sample(self):
+        return report(FourPeriodTest.HEADER).replace("000001 2026","600874 2026").replace(
+            "负债合计  150,000  140,000",
+            "流动负债合计  40.00  30.00\n非流动负债合计  60.00  70.00\n  100.00  100.00\n负债合计")
+
+    def test_verified_both_periods(self):
+        self.assertEqual(extract(self.sample(),"sh.600874")["liabilities"],"100000000.00")
+
+    def test_wrong_prior_total(self):
+        with self.assertRaisesRegex(ValueError,"row liabilities"):
+            extract(self.sample().replace("100.00  100.00","100.00  101.00"),"sh.600874")
+
+    def test_duplicate_subtotal(self):
+        with self.assertRaisesRegex(ValueError,"row liabilities"):
+            extract(self.sample().replace("流动负债合计  40.00  30.00","流动负债合计  40.00  30.00\n流动负债合计  40.00  30.00"),"sh.600874")
+
+    def test_other_issuer_not_admitted(self):
+        with self.assertRaisesRegex(ValueError,"row liabilities"):
+            extract(self.sample().replace("600874 2026","000001 2026"),"sz.000001")
+
+
 if __name__ == "__main__":
     unittest.main()
