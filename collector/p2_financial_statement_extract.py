@@ -662,7 +662,7 @@ def extract(text,code):
             # Jiangyin Bank's prior-year operating cash flow is negative
             # in accounting parentheses. Require ordered unique subtotals,
             # cumulative dates and the exact signed reconciliation.
-            if code=="sz.002807" and section=="cash" and key=="operating_cash_flow":
+            if code=="sz.002807" and section=="cash" and key=="operating_cash_flow" and (section_titles.get("cash")=="合并现金流量表2026年1-9月" or "(" in line[m.start():]):
                 hs=[re.sub(r"\s+","",x) for x in src[:15] if x.strip()]
                 if (section_titles.get("cash")!="合并现金流量表2026年1-9月" or scale!=Decimal(1000)
                     or hs[:2]!=["(除特别注明外,金额单位均为人民币千元)","项目本期金额上期金额"] or mixed_layout):
