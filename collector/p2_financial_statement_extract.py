@@ -106,6 +106,18 @@ def extract(text,code):
         else:
             expected=[period,unit,"本集团本行","2026年1月1日至2025年1月1日至2026年1月1日至2025年1月1日至","9月30日止期间"*4]
         return h[:len(expected)]==expected
+    def abc_header(section,raw):
+        h=[re.sub(r"\s+","",x) for x in raw[:16] if x.strip()]
+        unit="(除另有注明外,金额单位均为人民币百万元)"
+        years="2026年2025年2026年2025年"
+        period="2026年1月1日至9月30日止期间"
+        if section=="balance":
+            expected=["2026年9月30日",unit,"本集团本行",years,"9月30日12月31日9月30日12月31日"]
+        elif section=="income":
+            expected=[period,unit,"截至9月30日止3个月截至9月30日止9个月",years]
+        else:
+            expected=[period,unit,"本集团本行","截至9月30日止9个月"*2,years]
+        return h[:len(expected)]==expected
     def china_life_header(section, raw):
         h=[re.sub(r"\s+","",x) for x in raw[:15] if x.strip()]
         unit="(除特别注明外,金额单位为人民币百万元)"
@@ -244,6 +256,25 @@ def extract(text,code):
                     continue
                 heading=dual
                 s="合并及公司"+HEADINGS[dual][2:]
+        # ABC report uses mixed balance/cash pages and separate income.
+        # Verify every observed page, particularly each continuation.
+        if code=="sh.601288":
+            dual=next((k for k,v in HEADINGS.items() if re.fullmatch(
+                (v if k=="income" else "合并及银行"+v[2:])+r"(?:\(续\))?",s)),None)
+            bank=bool(re.fullmatch(r"银行利润表(?:\(续\))?",s))
+            if dual or bank:
+                before=[re.sub(r"\s+","",x) for x in lines[max(0,i-4):i] if x.strip()]
+                if not before or before[-1]!="中国农业银行股份有限公司" or not abc_header(dual or "income",lines[i+1:i+17]):
+                    raise ValueError("unverified ABC bank income boundary" if bank else "unverified ABC statement header")
+                if bank:
+                    if "income" not in sections or active not in ("income",None) or (s.endswith("(续)") and active is not None):
+                        raise ValueError("unverified ABC bank income boundary")
+                    active=None
+                    continue
+                if s.endswith("(续)"):
+                    if active!=dual or dual not in sections:raise ValueError("unverified ABC continuation")
+                    continue
+                heading=dual
         # Explicit mixed group/company titles require a verified four-column
         # ownership and date header before any values may be extracted.
         mixed=next((k for k,v in HEADINGS.items() if re.fullmatch(
@@ -276,18 +307,6 @@ def extract(text,code):
                 if k in ("income","cash") and re.fullmatch(numbered+v+r"2026年1[-—–]9月",s):
                     heading=k
                     break
-        # Agricultural Bank has separate bank-only profit statements.
-        # Only the observed issuer/date/unit/current-prior header can end
-        # consolidated scope; a bare bank title is not sufficient.
-        if code=="sh.601288" and active=="income" and s=="银行利润表":
-            before=[re.sub(r"\s+","",x) for x in lines[max(0,i-4):i] if x.strip()]
-            after=[re.sub(r"\s+","",x) for x in lines[i+1:i+10] if x.strip()]
-            expected=["2026年1月1日至9月30日止期间","(除另有注明外,金额单位均为人民币百万元)",
-                      "截至9月30日止3个月截至9月30日止9个月","2026年2025年2026年2025年"]
-            if not before or before[-1]!="中国农业银行股份有限公司" or after[:4]!=expected:
-                raise ValueError("unverified ABC bank income boundary")
-            active=None
-            continue
         # Explicit standalone unaudited statements end consolidated scope.
         if active and re.fullmatch(r"未经审计(?:资产负债表|利润表|现金流量表)",s):
             active=None
@@ -463,9 +482,17 @@ def extract(text,code):
                 owners=dates=china_life_header(section,src)
             if code=="sh.601328":
                 owners=dates=bocom_header(section,src)
+            if code=="sh.601288":
+                owners=dates=abc_header(section,src)
             group_pair=owners and dates
             if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
+        def exact_amount_row(raw,label,width):
+            # Full-row tokens only, with signed accounting parentheses.
+            tok=r"(?:\((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?\)|[-−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{2})?)"
+            m=re.fullmatch(r"\s*"+re.escape(label)+r"\s{2,}"+r"\s{2,}".join(["("+tok+")"]*width)+r"\s*",raw)
+            if not m:return None
+            return tuple(Decimal((("-"+v[1:-1]) if v.startswith("(") else v).replace(",","").replace("−","-")) for v in m.groups())
         hits=[]
         # Pinned 600874 original: the total's numeric row precedes its label.
         # Require both period sums to agree with unique explicit subtotals.
@@ -632,6 +659,23 @@ def extract(text,code):
                 continue
             if label not in tuple(re.sub(r"^[一二三四五六七八九十]+、","",x) for x in LABELS[key]):continue
             vals=NUM.findall(line[m.start():])
+            # Jiangyin Bank's prior-year operating cash flow is negative
+            # in accounting parentheses. Require ordered unique subtotals,
+            # cumulative dates and the exact signed reconciliation.
+            if code=="sz.002807" and section=="cash" and key=="operating_cash_flow":
+                hs=[re.sub(r"\s+","",x) for x in src[:15] if x.strip()]
+                if (section_titles.get("cash")!="合并现金流量表2026年1-9月" or scale!=Decimal(1000)
+                    or hs[:2]!=["(除特别注明外,金额单位均为人民币千元)","项目本期金额上期金额"] or mixed_layout):
+                    raise ValueError("ambiguous/missing row operating_cash_flow")
+                net=exact_amount_row(line,"经营活动产生的现金流量净额",2)
+                found=[(j,x,lab) for j,x in enumerate(src) for lab in ("经营活动现金流入小计","经营活动现金流出小计") if re.match(r"^\s*"+lab+r"(?=\s)",x)]
+                if len(found)!=2 or [v[2] for v in found]!=["经营活动现金流入小计","经营活动现金流出小计"] or not found[0][0]<found[1][0]<i:
+                    raise ValueError("ambiguous/missing row operating_cash_flow")
+                a,b=[exact_amount_row(x,lab,2) for _,x,lab in found]
+                if net is None or a is None or b is None or min(a+b)<0 or net!=tuple(x-y for x,y in zip(a,b)):
+                    raise ValueError("ambiguous/missing row operating_cash_flow")
+                hits.append([format(v*scale,".2f") for v in net])
+                continue
             if code=="sh.601988" and section=="cash" and key=="operating_cash_flow" and group_pair and mixed_width==4 and mixed_pair==(0,1):
                 # Validate all four signed tokens, including the bank-only
                 # negative value, before selecting the consolidated pair.
@@ -731,6 +775,24 @@ def extract(text,code):
                     and prior>0 and matches==[(current,((current/prior-1)*100).quantize(Decimal("0.01")))])
             if explicit_year_pair or period_pair is not None or four_periods or (cumulative_title and generic_pair) or summary_verified or bank_total_verified or original_total_verified:
                 hits=total_revenue_hits
+        # CMB repeats the total in a comprehensive income statement.
+        # Require two exact equal four-column rows, a tax reconciliation
+        # on the first, and the explicit cumulative header on the second.
+        if code=="sh.600036" and section=="income" and key=="net_profit" and period_pair==(0,1) and scale==Decimal(1000000) and len(hits)==2 and hits[0]==hits[1]:
+            pos=[i for i,x in enumerate(src) if re.match(r"^\s*净利润\s+",x)]
+            if len(pos)==2:
+                a,b=pos
+                first=exact_amount_row(src[a],"净利润",4)
+                second=exact_amount_row(src[b],"净利润",4)
+                total=exact_amount_row(src[a-2],"利润总额",4) if a>=2 else None
+                tax=exact_amount_row(src[a-1],"减:所得税费用",4) if a>=1 else None
+                ph=[re.sub(r"\s+","",x) for x in src[max(0,b-4):b] if x.strip()]
+                expected=["截至9月30日止截至9月30日止","项目1-9月期间7-9月期间","2026年2025年2026年2025年"]
+                if (first is not None and first==second and total is not None and tax is not None
+                    and first==tuple(x+y for x,y in zip(total,tax)) and ph[-3:]==expected
+                    and b+1<len(src) and re.sub(r"\s+","",src[b+1])=="其他综合收益税后净额"
+                    and a+1<len(src) and re.sub(r"\s+","",src[a+1])=="归属于:"):
+                    hits=hits[:1]
         # ICBC repeats consolidated profit in the comprehensive income
         # continuation and cash flow in the reconciliation appendix.
         # Only identical complete pairs in this verified layout may coalesce.
