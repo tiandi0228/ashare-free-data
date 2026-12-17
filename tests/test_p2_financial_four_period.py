@@ -419,5 +419,94 @@ class LiabilityWrapTest(unittest.TestCase):
             extract(self.sample().replace("600874 2026","000001 2026"),"sz.000001")
 
 
+
+
+class BankRevenueScopeTest(unittest.TestCase):
+    def cmb(self):
+        header=("截至 9 月 30 日止  截至 9 月 30 日止\n"
+                "项目 1-9 月期间 7-9 月期间\n2026 年 2025 年 2026 年 2025 年")
+        revenue=("营业收入\n"
+                 "净利息收入  169,379  160,042  57,357  53,957\n"
+                 "净手续费及佣金收入  58,614  56,202  18,759  17,078\n"
+                 "其他净收入小计  36,859  35,176  10,555  10,416\n"
+                 "营业收入合计  264,852  251,420  86,671  81,451")
+        return report(header,revenue).replace("000001 2026","600036 2026").replace(
+            "合并利润表","未经审计合并利润表")
+
+    def test_cmb_explicit_cumulative_and_all_subtotals(self):
+        v=extract(self.cmb(),"sh.600036")
+        self.assertEqual((v["revenue"],v["prior_revenue"]),("264852000000.00","251420000000.00"))
+        for old,new in (("81,451","81,452"),("1-9 月期间 7-9 月期间","7-9 月期间 1-9 月期间"),
+                        ("其他净收入小计","其他收入"),("86,671","86,670")):
+            with self.subTest(old=old),self.assertRaisesRegex(ValueError,"row revenue"):
+                extract(self.cmb().replace(old,new),"sh.600036")
+
+    def abc(self):
+        header=("截至 9 月 30 日止 3 个月 截至 9 月 30 日止 9 个月\n"
+                "2026 年 2025 年 2026 年 2025 年\n(未经审计) (未经审计) (未经审计) (未经审计)")
+        text=report(header,"一、营业收入  207,941  180,939  618,812  550,876")
+        return text.replace("000001 2026","601288 2026").replace("合并现金流量表",
+            "中国农业银行股份有限公司\n银行利润表\n2026 年 1 月 1 日至 9 月 30 日止期间\n"
+            "(除另有注明外,金额单位均为人民币百万元)\n"+header+
+            "\n一、营业收入  190,826  171,718  585,983  530,187\n净利润  9  8  7  6\n合并现金流量表")
+
+    def test_abc_standalone_boundary(self):
+        v=extract(self.abc(),"sh.601288")
+        self.assertEqual((v["revenue"],v["prior_revenue"]),("618812000000.00","550876000000.00"))
+        for old,new in (("中国农业银行股份有限公司","其他银行股份有限公司"),
+                        ("2026 年 1 月 1 日至 9 月 30 日止期间","2025 年 1 月 1 日至 9 月 30 日止期间")):
+            with self.subTest(old=old),self.assertRaisesRegex(ValueError,"ABC bank income boundary"):
+                extract(self.abc().replace(old,new),"sh.601288")
+
+    def test_picc_dated_total(self):
+        text=report("截至 2026 年 9 月 截至 2025 年 9 月\n30 日止九个月期间 30 日止九个月期间",
+            "一、营业总收入  511,995  520,990","净利润  30  20").replace("000001 2026","601319 2026").replace(
+            "合并利润表\n单位:人民币百万元","(二)2026 年 1-9 月和 2025 年 1-9 月的合并利润表\n"
+            "(除另有注明外,金额单位均为人民币百万元)")
+        v=extract(text,"sh.601319")
+        self.assertEqual((v["revenue"],v["prior_revenue"]),("511995000000.00","520990000000.00"))
+        with self.assertRaisesRegex(ValueError,"row revenue"):
+            extract(text.replace("30 日止九个月期间","30 日止三个月期间"),"sh.601319")
+
+    def test_jiangyin_dated_income(self):
+        text=report("项目 本期金额 上期金额","一、营业总收入  3,381,031  3,203,813","净利润  30  20").replace(
+            "000001 2026","002807 2026").replace("合并利润表\n单位:人民币百万元",
+            "合并利润表 2026 年 1-9 月\n(除特别注明外,金额单位均为人民币千元)")
+        self.assertEqual(extract(text,"sz.002807")["revenue"],"3381031000.00")
+        with self.assertRaisesRegex(ValueError,"row revenue"):
+            extract(text.replace("项目 本期金额 上期金额","项目 上期金额 本期金额"),"sz.002807")
+
+    def test_zhangjiagang_total_verified_by_summary(self):
+        text=report("项目 本期发生额 上期发生额","一、营业总收入  3,472,576,261.54  3,675,518,339.46",
+                    "净利润  30  20").replace("000001 2026","002839 2026").replace(
+            "合并利润表\n单位:人民币百万元","2、合并利润表(未经审计)\n"
+            "编制单位:江苏张家港农村商业银行股份有限公司\n单位:人民币元")
+        summary=("本报告期 本报告期比上年同 年初至报告期末 年初至报告期末比\n项目\n"
+                 "(7-9 月) 期增减 (1-9 月) 上年同期增减\n"
+                 "营业收入  1,003,287,400.78  -6.28%  3,472,576,261.54  -5.52%\n")
+        text=text.replace("合并资产负债表",summary+"合并资产负债表",1)
+        v=extract(text,"sz.002839")
+        self.assertEqual(v["revenue"],"3472576261.54")
+        for old,new in (("-5.52%","-5.53%"),("3,675,518,339.46","3,775,518,339.46"),
+                        ("江苏张家港农村商业银行股份有限公司","其他银行")):
+            with self.subTest(old=old),self.assertRaisesRegex(ValueError,"row revenue"):
+                extract(text.replace(old,new),"sz.002839")
+
+    def test_zhengzhou_verified_mixed_income_total(self):
+        text=mixed_report().replace("601169 2026","002936 2026").replace(
+            "合并及银行利润表\n单位:人民币百万元\n本集团 本行\n2026年1-9月 2025年1-9月 2026年1-9月 2025年1-9月",
+            "合并利润表和利润表\n截至 2026 年 9 月 30 日止 9 个月期间\n"
+            "(除特别注明外,金额单位为人民币千元)\n本集团 本行\n"
+            "自 2026 年 1 月 自 2025 年 1 月 自 2026 年 1 月 自 2025 年 1 月\n"
+            "1 日至 2026 年 1 日至 2025 年 1 日至 2026 年 1 日至 2025 年\n"+
+            ("9 月 30 日止 "*4)+"\n"+("9 个月期间 "*4)).replace(
+            "营业收入  103,100  100,668  900,000  800,000",
+            "营业收入合计  9,700,876  9,394,732  8,711,318  8,383,099")
+        v=extract(text,"sz.002936")
+        self.assertEqual((v["revenue"],v["prior_revenue"]),("9700876000.00","9394732000.00"))
+        with self.assertRaisesRegex(ValueError,"unverified mixed statement columns"):
+            extract(text.replace("本集团 本行","本行 本集团"),"sz.002936")
+
+
 if __name__ == "__main__":
     unittest.main()
