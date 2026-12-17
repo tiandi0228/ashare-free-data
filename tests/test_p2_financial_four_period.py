@@ -558,5 +558,76 @@ class BankRevenueScopeTest(unittest.TestCase):
             extract(text.replace("本集团 本行","本行 本集团"),"sz.002936")
 
 
+
+class BalanceTotalEvidenceTest(unittest.TestCase):
+    def doc(self,code,balance):
+        text=report("项目 2026年1-9月 2025年1-9月","营业收入  100  90","净利润  30  20")
+        start=text.index("合并资产负债表")
+        end=text.index("合并利润表")
+        return text[:start].replace("000001 2026",code+" 2026")+balance+"\n"+text[end:]
+
+    def test_cmb_balance_totals_and_continuation(self):
+        h="(除特别注明外,货币单位均以人民币百万元列示)\n项目 2026 年 9 月 30 日 2025 年 12 月 31 日"
+        text=self.doc("600036","未经审计合并资产负债表\n"+h+"\n资产\n资产合计  13,760,456  13,070,523\n"
+            "未经审计合并资产负债表(续)\n"+h+"\n负债\n负债合计  12,369,990  11,789,624\n"
+            "股东权益合计  1,390,466  1,280,899\n负债及股东权益总计  13,760,456  13,070,523")
+        self.assertEqual(extract(text,"sh.600036")["assets"],"13760456000000.00")
+        for old,new in (("1,280,899","1,280,898"),("2025 年 12 月 31 日","2024 年 12 月 31 日"),
+                        ("负债及股东权益总计","其他总计")):
+            with self.subTest(old=old),self.assertRaises(ValueError):
+                extract(text.replace(old,new),"sh.600036")
+
+    def test_guiyang_four_columns_reconciled(self):
+        text=self.doc("601997","合并及母公司资产负债表\n贵阳银行股份有限公司\n单位:人民币千元\n本集团 本行\n"
+            "2026年9月30日 2025年12月31日 2026年9月30日 2025年12月31日\n"
+            "资产合计  773,407,707  743,461,942  730,491,929  700,178,500\n"
+            "负债合计  698,779,309  671,893,545  660,875,920  633,321,498\n"
+            "股东权益合计  74,628,398  71,568,397  69,616,009  66,857,002\n"
+            "负债及股东权益总计  773,407,707  743,461,942  730,491,929  700,178,500")
+        self.assertEqual(extract(text,"sh.601997")["assets"],"773407707000.00")
+        for old,new in (("本集团 本行","本行 本集团"),("66,857,002","66,857,003")):
+            with self.subTest(old=old),self.assertRaises(ValueError):
+                extract(text.replace(old,new),"sh.601997")
+
+    def test_suzhou_liability_alias(self):
+        text=self.doc("002966","1、合并资产负债表\n编制单位:苏州银行股份有限公司\n单位:人民币元\n"
+            "2026 年 9 月 30 日 2025 年 12 月 31 日\n项目\n"
+            "资产总计  881,503,358,765  789,421,324,001\n"
+            "负债总计  813,731,959,277  726,073,311,033\n"
+            "股东权益合计  67,771,399,488  63,348,012,968")
+        self.assertEqual(extract(text,"sz.002966")["liabilities"],"813731959277.00")
+        with self.assertRaisesRegex(ValueError,"row assets"):
+            extract(text.replace("63,348,012,968","63,348,012,969"),"sz.002966")
+
+    def test_baiyin_trailing_zero_verified_by_subtotals_and_summary(self):
+        text=self.doc("601212","合并资产负债表\n2026 年 9 月 30 日\n编制单位:白银有色集团股份有限公司\n"
+            "单位:元 币种:人民币 审计类型:未经审计\n项目 2026 年 9 月 30 日 2025 年 12 月 31 日\n"
+            "流动资产合计  38,920,350,077.26  34,014,214,393.52\n"
+            "非流动资产合计  21,847,091,002.46  22,245,843,828.58\n"
+            "资产总计  60,767,441,079.72  56,260,058,222.1\n"
+            "负债合计  41,342,945,053.39  38,770,784,991.72")
+        text=text.replace("合并资产负债表","总资产  60,767,441,079.72  56,260,058,222.10  8.01\n合并资产负债表",1)
+        self.assertEqual(extract(text,"sh.601212")["assets"],"60767441079.72")
+        for old,new in (("8.01","8.02"),("22,245,843,828.58","22,245,843,828.59"),("56,260,058,222.1\n","56,260,058,222.2\n")):
+            with self.subTest(old=old),self.assertRaisesRegex(ValueError,"row assets"):
+                extract(text.replace(old,new),"sh.601212")
+
+    def test_shaoneng_two_panel_balances(self):
+        text=self.doc("000601","合并资产负债表\n编制单位:广东韶能集团股份有限公司  单位:元  币种:人民币\n"
+            "项目  2026-9-30  2025-12-31  项目  2026-9-30  2025-12-31\n流动资产:  流动负债:\n"
+            "流动资产合计  4,061,111,720.37  3,680,758,137.81  流动负债合计  2,480,847,868.42  2,969,504,917.43\n"
+            "在建工程  86,680,086.27  40,873,735.27  非流动负债合计  5,699,406,512.67  5,468,452,911.76\n"
+            "生产性生物资产  -  -  负债合计  8,180,254,381.09  8,437,957,829.19\n"
+            "非流动资产合计  8,769,869,455.67  9,115,617,483.36  未分配利润  786,707,894.34  576,820,109.05\n"
+            +" "*53+"股东权益合计  4,650,726,794.95  4,358,417,791.98\n"
+            "资产总计  12,830,981,176.04  12,796,375,621.17  负债和股东权益总计  12,830,981,176.04  12,796,375,621.17")
+        v=extract(text,"sz.000601")
+        self.assertEqual((v["assets"],v["liabilities"]),("12830981176.04","8180254381.09"))
+        for old,new in (("5,699,406,512.67","5,699,406,512.68"),("4,358,417,791.98","4,358,417,791.99"),
+                        ("流动资产合计","流动负债合计"),("项目  2026-9-30  2025-12-31","项目  2025-12-31  2026-9-30")):
+            with self.subTest(old=old),self.assertRaises(ValueError):
+                extract(text.replace(old,new),"sz.000601")
+
+
 if __name__ == "__main__":
     unittest.main()
