@@ -442,21 +442,71 @@ class BankRevenueScopeTest(unittest.TestCase):
                 extract(self.cmb().replace(old,new),"sh.600036")
 
     def abc(self):
-        header=("截至 9 月 30 日止 3 个月 截至 9 月 30 日止 9 个月\n"
-                "2026 年 2025 年 2026 年 2025 年\n(未经审计) (未经审计) (未经审计) (未经审计)")
-        text=report(header,"一、营业收入  207,941  180,939  618,812  550,876")
-        return text.replace("000001 2026","601288 2026").replace("合并现金流量表",
-            "中国农业银行股份有限公司\n银行利润表\n2026 年 1 月 1 日至 9 月 30 日止期间\n"
-            "(除另有注明外,金额单位均为人民币百万元)\n"+header+
-            "\n一、营业收入  190,826  171,718  585,983  530,187\n净利润  9  8  7  6\n合并现金流量表")
+        issuer="中国农业银行股份有限公司"
+        unit="(除另有注明外,金额单位均为人民币百万元)"
+        period="2026 年 1 月 1 日至 9 月 30 日止期间"
+        years="2026 年 2025 年 2026 年 2025 年"
+        bh=["2026 年 9 月 30 日",unit,"本集团 本行",years,"9 月 30 日 12 月 31 日 9 月 30 日 12 月 31 日"]
+        ih=[period,unit,"截至 9 月 30 日止 3 个月 截至 9 月 30 日止 9 个月",years]
+        ch=[period,unit,"本集团 本行","截至 9 月 30 日止 9 个月 截至 9 月 30 日止 9 个月",years]
+        return "\n".join(["601288 2026年第三季度报告",issuer,"合并及银行资产负债表",*bh,
+            "资产总计  200  180  900  800",issuer,"合并及银行资产负债表 (续)",*bh,
+            "负债合计  150  140  700  600",issuer,"合并利润表",*ih,
+            "一、营业收入  207,941  180,939  618,812  550,876","净利润  1  2  3  4",
+            issuer,"合并利润表 (续)",*ih,"六、其他综合收益的税后净额",
+            issuer,"银行利润表",*ih,"一、营业收入  190,826  171,718  585,983  530,187","净利润  9  8  7  6",
+            issuer,"银行利润表 (续)",*ih,"六、其他综合收益的税后净额",
+            issuer,"合并及银行现金流量表",*ch,"经营活动产生的现金流量净额  5  4  9  8",
+            issuer,"合并及银行现金流量表 (续)",*ch,"二、投资活动产生的现金流量"])
 
     def test_abc_standalone_boundary(self):
         v=extract(self.abc(),"sh.601288")
         self.assertEqual((v["revenue"],v["prior_revenue"]),("618812000000.00","550876000000.00"))
-        for old,new in (("中国农业银行股份有限公司","其他银行股份有限公司"),
-                        ("2026 年 1 月 1 日至 9 月 30 日止期间","2025 年 1 月 1 日至 9 月 30 日止期间")):
+        self.assertEqual((v["assets"],v["liabilities"],v["operating_cash_flow"]),("200000000.00","150000000.00","5000000.00"))
+        for old,new in (("中国农业银行股份有限公司\\n银行利润表","其他银行股份有限公司\\n银行利润表"),
+                        ("银行利润表\\n2026 年","银行利润表\\n2025 年")):
             with self.subTest(old=old),self.assertRaisesRegex(ValueError,"ABC bank income boundary"):
-                extract(self.abc().replace(old,new),"sh.601288")
+                extract(self.abc().replace(old.replace("\\n","\n"),new.replace("\\n","\n")),"sh.601288")
+
+    def test_abc_invalid_continuation(self):
+        text=self.abc()
+        i=text.index("合并及银行资产负债表 (续)")
+        for old,new in (("本集团 本行","本行 本集团"),("2026 年 2025 年","2025 年 2026 年")):
+            with self.subTest(old=old),self.assertRaisesRegex(ValueError,"ABC statement header"):
+                extract(text[:i]+text[i:].replace(old,new,1),"sh.601288")
+
+    def test_cmb_verified_comprehensive_profit_repeat(self):
+        original=self.cmb()
+        profit=("利润总额  137,389  135,089  46,652  46,183\n"
+                "减:所得税费用  (20,237)  (20,552)  (6,419)  (7,051)\n"
+                "净利润  117,152  114,537  40,233  39,132\n归属于:\n"
+                "本行股东的净利润  116,476  113,772  40,031  38,842\n"
+                "未经审计合并综合收益表\n截至 9 月 30 日止 截至 9 月 30 日止\n"
+                "项目 1-9 月期间 7-9 月期间\n2026 年 2025 年 2026 年 2025 年\n"
+                "净利润  117,152  114,537  40,233  39,132\n其他综合收益税后净额")
+        text=original.replace("四、净利润  1,000  900  3,000  2,700",profit)
+        self.assertEqual(extract(text,"sh.600036")["net_profit"],"117152000000.00")
+        for old,new in (("39,132\n其他综合收益","39,131\n其他综合收益"),
+                        ("(20,237)","(20,238)"),("其他综合收益税后净额","其他收益"),
+                        ("归属于:","其他项目:")):
+            with self.subTest(old=old),self.assertRaisesRegex(ValueError,"row net_profit"):
+                extract(text.replace(old,new),"sh.600036")
+
+    def test_jiangyin_signed_cash_reconciles_both_periods(self):
+        text=report("项目 本期金额 上期金额","一、营业总收入  3,381,031  3,203,813","净利润  30  20").replace(
+            "000001 2026","002807 2026").replace("合并利润表\n单位:人民币百万元",
+            "合并利润表 2026 年 1-9 月\n(除特别注明外,金额单位均为人民币千元)").replace(
+            "合并现金流量表\n单位:人民币百万元","合并现金流量表 2026 年 1-9 月\n"
+            "(除特别注明外,金额单位均为人民币千元)\n项目 本期金额 上期金额").replace(
+            "经营活动产生的现金流量净额  5,000  4,000",
+            "经营活动现金流入小计  18,594,288  12,494,474\n"
+            "经营活动现金流出小计  7,954,799  15,905,187\n"
+            "经营活动产生的现金流量净额  10,639,489  (3,410,713)")
+        self.assertEqual(extract(text,"sz.002807")["operating_cash_flow"],"10639489000.00")
+        for old,new in (("(3,410,713)","3,410,713"),("12,494,474","12,494,475"),
+                        ("经营活动现金流入小计","投资活动现金流入小计"),("15,905,187","15,905,188")):
+            with self.subTest(old=old),self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+                extract(text.replace(old,new),"sz.002807")
 
     def test_picc_dated_total(self):
         text=report("截至 2026 年 9 月 截至 2025 年 9 月\n30 日止九个月期间 30 日止九个月期间",
