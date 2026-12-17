@@ -127,8 +127,48 @@ def extract(text,code):
         return bool(h and h[0]==unit and (
             h[1:3]==["项目"+period*2,owners] and section=="income"
             or len(h)>=4 and h[1]==period*2 and h[2] in allowed and h[3]==owners))
+    # Exact original statement headers for PSBC, CQRC and Xi'an banks.
+    # Validate every continuation and bank-only boundary before accepting rows.
+    def new_bank_header(section, raw, standalone=False, continuation=False):
+        h=[re.sub(r"\s+","",x) for x in raw[:16] if x.strip()]
+        years="2026年2025年2026年2025年"
+        if code=="sh.601658":
+            unit="(除特别注明外,金额单位均为人民币百万元)"
+            if section=="balance":
+                expected=["2026年9月30日",unit,"合并银行",years,"9月30日12月31日9月30日12月31日","(未经审计)(经审计)"*2]
+            else:
+                owners=("银行银行" if standalone else "合并合并") if section=="income" else "合并银行"
+                expected=["截至2026年9月30日止9个月期间",unit,owners,years,("7-9月"*2+"1-9月"*2) if section=="income" else "1-9月"*4,"(未经审计)"*4]
+        elif code=="sh.601963":
+            unit="(除另有注明外,所有金额均以人民币千元列示)"
+            if section=="balance":
+                expected=["2026年9月30日",unit,("负债:" if continuation else "资产:")+"2026年2025年","9月30日12月31日","(未经审计)(经审计)"]
+            else:
+                expected=["2026年1月1日至9月30日期间",unit,"截至9月30日止九个月","2026年2025年","(未经审计)(未经审计)"]
+        else:
+            if section=="balance":
+                expected=["2026年9月30日人民币千元",("负债" if continuation else "资产")+"本集团本行",years,"9月30日12月31日9月30日12月31日","未经审计经审计"*2]
+            else:
+                expected=["截至2026年9月30日止九个月期间人民币千元","本集团本行","截至9月30日止九个月期间"*2,years,"未经审计"*4]
+        return h[:len(expected)]==expected
     for i,line in enumerate(lines):
         s=re.sub(r"\s+","",line)
+        if code in ("sh.601658","sh.601963","sh.600928"):
+            prefix="合并及银行" if code=="sh.601658" else "合并及公司" if code=="sh.600928" else "合并"
+            dual=next((k for k,v in HEADINGS.items() if re.fullmatch(("合并" if code=="sh.601658" and k=="income" else prefix)+v[2:]+r"(?:\(续\))?",s)),None)
+            standalone=next((k for k,v in HEADINGS.items() if re.fullmatch("银行"+v[2:]+r"(?:\(续\))?",s)),None) if code!="sh.600928" else None
+            if dual or standalone:
+                cont=s.endswith("(续)")
+                if not new_bank_header(dual or standalone,lines[i+1:i+17],bool(standalone),cont):
+                    raise ValueError("unverified bank statement header")
+                if standalone:
+                    if standalone not in sections or active not in (standalone,None) or (cont and active is not None):
+                        raise ValueError("unverified bank standalone boundary")
+                    active=None
+                    continue
+                if cont:
+                    if active!=dual or dual not in sections:raise ValueError("unverified bank continuation")
+                    continue
         # Pinned Ping An Bank original labels separate statements without
         # a parent-company prefix. Require the observed issuer, date,
         # currency and exact period columns, not the bare title alone.
@@ -363,6 +403,23 @@ def extract(text,code):
         units.extend(re.findall(r"单位[:：]\(人民币\)"+unit_names,header))
         if code=="sh.601998":
             units.extend(re.findall(r"\(金额单位为人民币(百万元)\)",header))
+        if code=="sh.600928":
+            if not new_bank_header(section,src):
+                raise ValueError("unverified statement unit")
+            units.append("千元")
+        # These two original cash statements declare units immediately
+        # after the closing cash balance rather than in the header.
+        if code in ("sh.603207","sz.000153") and section=="cash":
+            hs=[re.sub(r"\s+","",x) for x in src[:15] if x.strip()]
+            expected=["2026年1—9月","编制单位:上海小方制药股份有限公司","2026年前三季度2025年前三季度","项目","(1-9月)(1-9月)"] if code=="sh.603207" else ["项目本期发生额上期发生额","一、经营活动产生的现金流量:"]
+            footer="单位:元币种:人民币审计类型:未经审计" if code=="sh.603207" else "单位:元"
+            nonblank=[x for x in src if x.strip()]
+            declarations=[(i,re.sub(r"\s+","",x)) for i,x in enumerate(nonblank) if re.search(r"(?<!编制)单位[:：]",x)]
+            if (hs[:len(expected)]!=expected or len(declarations)!=1
+                or declarations[0][1]!=footer or declarations[0][0]<1
+                or not re.fullmatch(r"六、期末现金及现金等价物余额\s*[\d,]+\.\d{2}\s+[\d,]+\.\d{2}",nonblank[declarations[0][0]-1].strip())):
+                raise ValueError("unverified statement unit")
+            units.append("元")
         if not units or len(set(units))!=1:raise ValueError("unverified statement unit")
         scale=Decimal({"亿元":100000000,"百万元":1000000,"万元":10000,"千元":1000,"百元":100,"元":1}[units[0]])
         # Observed bank income statements list quarterly current/prior,
@@ -493,6 +550,8 @@ def extract(text,code):
                 owners=dates=bocom_header(section,src)
             if code=="sh.601288":
                 owners=dates=abc_header(section,src)
+            if code in ("sh.601658","sh.600928"):
+                owners=dates=new_bank_header(section,src)
             group_pair=owners and dates
             if not group_pair or four_periods or period_pair is not None:
                 raise ValueError("unverified mixed statement columns")
@@ -502,6 +561,45 @@ def extract(text,code):
             m=re.fullmatch(r"\s*"+re.escape(label)+r"\s{2,}"+r"\s{2,}".join(["("+tok+")"]*width)+r"\s*",raw)
             if not m:return None
             return tuple(Decimal((("-"+v[1:-1]) if v.startswith("(") else v).replace(",","").replace("−","-")) for v in m.groups())
+        if code=="sh.601658" and key=="revenue":
+            if not new_bank_header("income",src) or period_pair!=(2,3) or scale!=Decimal(1000000):
+                raise ValueError("ambiguous/missing row revenue")
+            blocks=[re.sub(r"\s+","",x) for x in src]
+            starts=[i for i,x in enumerate(blocks) if x=="一、营业收入"]
+            ends=[i for i,x in enumerate(blocks) if x=="二、营业支出"]
+            if len(starts)!=1 or len(ends)!=1 or starts[0]>=ends[0]:raise ValueError("ambiguous/missing row revenue")
+            area=src[starts[0]+1:ends[0]]
+            def unique(label):
+                rows=[exact_amount_row(x,label,4) for x in area if re.match(r"^\s*"+re.escape(label)+r"(?=\s)",x)]
+                if len(rows)!=1 or rows[0] is None:raise ValueError("ambiguous/missing row revenue")
+                return rows[0]
+            interest,expense,net,fees,feeexpense,netfees,investment,fair,fx,other,total=map(unique,("利息收入","利息支出","利息净收入","手续费及佣金收入","手续费及佣金支出","手续费及佣金净收入","投资收益/(损失)","公允价值变动收益/(损失)","汇兑收益/(损失)","其他业务收入","小计"))
+            if net!=tuple(map(sum,zip(interest,expense))) or netfees!=tuple(map(sum,zip(fees,feeexpense))) or total!=tuple(map(sum,zip(net,netfees,investment,fair,fx,other))):
+                raise ValueError("ambiguous/missing row revenue")
+            return [format(total[j]*scale,".2f") for j in (2,3)]
+        if code in ("sh.603207","sz.000153") and key=="operating_cash_flow":
+            # Footer scope is corroborated by both signed operating cash
+            # subtotals, and the unique net must precede investing activity.
+            labels=("经营活动现金流入小计","经营活动现金流出小计","经营活动产生的现金流量净额")
+            found=[(j,lab,exact_amount_row(x,lab,2)) for j,x in enumerate(src) for lab in labels if re.match(r"^\s*"+lab+r"(?=\s)",x)]
+            if [v[1] for v in found]!=list(labels) or any(v[2] is None for v in found):
+                raise ValueError("ambiguous/missing row operating_cash_flow")
+            a,b,c=[v[2] for v in found]
+            if min(a+b)<0 or c!=tuple(x-y for x,y in zip(a,b)) or any(re.match(r"^\s*二、投资活动",x) for x in src[:found[-1][0]]):
+                raise ValueError("ambiguous/missing row operating_cash_flow")
+            return [format(v*scale,".2f") for v in c]
+        if code=="sh.600928" and key=="operating_cash_flow":
+            def unique(lab):
+                vals=[exact_amount_row(x,lab,4) for x in src if re.match(r"^\s*"+re.escape(lab)+r"(?=\s)",x)]
+                if len(vals)!=1 or vals[0] is None:raise ValueError("ambiguous/missing row operating_cash_flow")
+                return vals[0]
+            ins=unique("经营活动现金流入小计");outs=unique("经营活动现金流出小计")
+            positions=[i for i,x in enumerate(src) if re.sub(r"\s+","",x)=="经营活动产生/(使用)的现金流量净"]
+            if len(positions)!=1 or positions[0]+1>=len(src):raise ValueError("ambiguous/missing row operating_cash_flow")
+            net=exact_amount_row(src[positions[0]+1],"额",4)
+            if net is None or min(ins)<0 or max(outs)>0 or net!=tuple(map(sum,zip(ins,outs))):
+                raise ValueError("ambiguous/missing row operating_cash_flow")
+            return [format(v*scale,".2f") for v in net[:2]]
         # Q3 originals with line-wrapped net profit labels. Read signed
         # values from the document, not a hard-coded issuer amount table.
         # Require both accounting identities and the repeated continuing
@@ -1320,3 +1418,4 @@ def extract(text,code):
         return hits[0]
     rev=row("income","revenue",2);profit=row("income","net_profit",2);cash=row("cash","operating_cash_flow",2);assets=row("balance","assets",2);debt=row("balance","liabilities",2)
     return dict(revenue=rev[0],prior_revenue=rev[1],net_profit=profit[0],prior_net_profit=profit[1],operating_cash_flow=cash[0],assets=assets[0],liabilities=debt[0])
+
