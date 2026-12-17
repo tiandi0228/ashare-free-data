@@ -912,5 +912,139 @@ class BankProfitContinuationTest(unittest.TestCase):
                 extract(doc[:n]+doc[n:].replace(old,new,1),"sh.601998")
 
 
+class CashFlowReconciliationTest(unittest.TestCase):
+    # Bounded rows of the hash-verified Q3 originals; these are regression
+    # fixtures, not production values inferred from an issuer table.
+    CASH_ROWS={
+        'sh.601618': [
+            '合并现金流量表',
+            '2026 年 1—9 月',
+            '编制单位:中国冶金科工股份有限公司',
+            '单位:千元 币种:人民币 审计类型:未经审计',
+            '2026 年前三季度  2025 年前三季度',
+            '项目',
+            '(1-9 月)  (1-9 月)',
+            '一、经营活动产生的现金流量:',
+            '销售商品、提供劳务收到的现金  266,165,788  306,248,732',
+            '收到的税费返还  365,407  793,875',
+            '收到其他与经营活动有关的现金  16,012,031  8,171,880',
+            '经营活动现金流入小计  282,543,226  315,214,487',
+            '购买商品、接受劳务支付的现金  260,483,929  286,964,633',
+            '支付给职工及为职工支付的现金  18,728,678  19,875,280',
+            '支付的各项税费  7,036,909  8,659,419',
+            '支付其他与经营活动有关的现金  16,160,109  19,106,251',
+            '经营活动现金流出小计  302,409,625  334,605,583',
+            '经营活动产生的现金流量净额  (19,866,399)  (19,391,096)',
+            '二、投资活动产生的现金流量:',
+        ],
+        'sh.601668': [
+            '合并现金流量表',
+            '2026 年 1—9 月',
+            '编制单位:中国建筑股份有限公司',
+            '单位:千元  币种:人民币  审计类型:未经审计',
+            '2026 年前三季度  2025 年前三季度',
+            '项目',
+            '(1-9 月)  (1-9 月)(经重述)',
+            '一、经营活动产生的现金流量:',
+            '销售商品、提供劳务收到的现金  1,341,862,560  1,542,009,640',
+            '收到的税费返还  1,146,278  1,060,866',
+            '收到其他与经营活动有关的现金  32,709,790  34,832,386',
+            '经营活动现金流入小计  1,375,718,628  1,577,902,892',
+            '购买商品、接受劳务支付的现金  1,246,251,881  1,488,507,693',
+            '支付给职工及为职工支付的现金  78,768,465  71,046,136',
+            '支付的各项税费  47,185,128  48,462,355',
+            '支付其他与经营活动有关的现金  48,906,306  39,478,195',
+            '经营活动现金流出小计  1,421,111,780  1,647,494,379',
+            '经营活动产生的现金流量净',
+            '-45,393,152  -69,591,487',
+            '额',
+            '二、投资活动产生的现金流量:',
+        ],
+        'sz.000002': [
+            '3、合并年初到报告期末现金流量表',
+            '单位:元',
+            '项目  本期发生额  上期发生额',
+            '一、经营活动产生的现金流量:',
+            '销售商品、提供劳务收到的现金  69,312,839,667.22  90,445,466,278.83',
+            '收到其他与经营活动有关的现金  8,652,038,724.83  16,459,518,759.49',
+            '经营活动现金流入小计  77,964,878,392.05  106,904,985,038.32',
+            '购买商品、接受劳务支付的现金  50,579,449,557.01  71,942,906,627.19',
+            '支付给职工以及为职工支付的现金  14,606,856,041.59  15,058,771,935.99',
+            '支付的各项税费  10,038,384,731.05  15,587,673,015.03',
+            '支付其他与经营活动有关的现金  4,962,539,034.24  10,204,981,289.77',
+            '经营活动现金流出小计  80,187,229,363.89  112,794,332,867.98',
+            '经营活动产生的现金流量净额  (2,222,350,971.84)  (5,889,347,829.66)',
+            '二、投资活动产生的现金流量:',
+        ],
+        'sz.000750': [
+            '合并现金流量表(未经审计)',
+            '编制单位:国海证券股份有限公司  单位:人民币元',
+            '项目  2026 年 1-9 月  2025 年 1-9 月',
+            '一、经营活动产生的现金流量:',
+            '收取利息、手续费及佣金的现金  3,192,195,458.56  2,842,586,449.20',
+            '回购业务资金净增加额  7,947,296,519.09  13,193,556,086.73',
+            '融出资金净减少额  585,490,048.41  -',
+            '代理买卖证券收到的现金净额  2,098,937,325.61  3,721,164,297.48',
+            '收到其他与经营活动有关的现金  1,838,863,995.91  1,439,819,120.42',
+            '经营活动现金流入小计  15,662,783,347.58  21,197,125,953.83',
+            '为交易目的而持有的金融工具净增加额  568,399,126.28  2,087,293,546.17',
+            '支付利息、手续费及佣金的现金  636,621,446.01  564,517,275.80',
+            '拆入资金净减少额  350,000,000.00  1,800,000,000.00',
+            '融出资金净增加额  -  1,774,142,008.31',
+            '支付给职工以及为职工支付的现金  1,265,657,019.65  1,128,680,710.01',
+            '支付的各项税费  401,483,345.06  401,165,567.42',
+            '支付其他与经营活动有关的现金  2,308,462,028.40  2,681,115,921.40',
+            '经营活动现金流出小计  5,530,622,965.40  10,436,915,029.11',
+            '经营活动产生/使用的现金流量净额  10,132,160,382.18  10,760,210,924.72',
+            '二、投资活动产生的现金流量:',
+        ],
+    }
+
+    def doc(self,code):
+        return "\n".join([code[-6:]+" 2026年第三季度报告",
+            "合并资产负债表","单位:人民币元","资产总计  200,000  180,000","负债合计  150,000  140,000",
+            "合并利润表","单位:人民币元","项目 2026年1-9月 2025年1-9月",
+            "其中:营业收入  103,100  100,668","五、净利润  3,000  2,700",
+            *self.CASH_ROWS[code]])
+
+    def test_exact_original_cash_layouts(self):
+        expected={"sh.601618":"-19866399000.00","sh.601668":"-45393152000.00",
+                  "sz.000002":"-2222350971.84","sz.000750":"10132160382.18"}
+        for code,want in expected.items():
+            with self.subTest(code=code):
+                self.assertEqual(extract(self.doc(code),code)["operating_cash_flow"],want)
+
+    def test_reject_changed_components_and_subtotals(self):
+        for code in self.CASH_ROWS:
+            doc=self.doc(code)
+            for label in ("经营活动现金流入小计","经营活动现金流出小计"):
+                line=next(x for x in self.CASH_ROWS[code] if x.startswith(label))
+                with self.subTest(code=code,label=label),self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+                    extract(doc.replace(line,label+"  0  0"),code)
+            line=self.CASH_ROWS[code][next(i for i,x in enumerate(self.CASH_ROWS[code]) if x=="一、经营活动产生的现金流量:")+1]
+            with self.subTest(code=code,component=line),self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+                extract(doc.replace(line,line.split("  ")[0]+"  0  0"),code)
+
+    def test_reject_missing_split_suffix_and_wrong_restatement(self):
+        doc=self.doc("sh.601668")
+        for changed in (doc.replace("\n额\n","\n净额\n"),doc.replace("(经重述)",""),
+                        doc.replace("-45,393,152","45,393,152"),doc.replace("\n-45,393,152  -69,591,487\n","\n")):
+            with self.subTest(changed=changed[-200:]),self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+                extract(changed,"sh.601668")
+
+    def test_reject_misplaced_dashes_and_duplicate_net(self):
+        doc=self.doc("sz.000750")
+        net=next(x for x in self.CASH_ROWS["sz.000750"] if x.startswith("经营活动产生/使用"))
+        for changed in (doc.replace(net,net+"\n"+net),doc.replace(net,"经营活动产生/使用的现金流量净额  -  -"),
+                        doc.replace("585,490,048.41  -","585,490,048.41  1")):
+            with self.subTest(changed=changed[-150:]),self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+                extract(changed,"sz.000750")
+
+    def test_reject_swapped_current_and_prior_header(self):
+        doc=self.doc("sz.000750")
+        with self.assertRaisesRegex(ValueError,"row operating_cash_flow"):
+            extract(doc.replace("2026 年 1-9 月  2025 年 1-9 月","2025 年 1-9 月  2026 年 1-9 月"),"sz.000750")
+
+
 if __name__ == "__main__":
     unittest.main()
