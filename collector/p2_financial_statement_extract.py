@@ -275,6 +275,15 @@ def extract(text,code):
                     if active!=dual or dual not in sections:raise ValueError("unverified ABC continuation")
                     continue
                 heading=dual
+        # CMB's balance continuation is explicitly scoped to the same
+        # reporting dates and currency; a bank-only title cannot extend it.
+        if code=="sh.600036" and s=="未经审计合并资产负债表(续)":
+            h=[re.sub(r"\s+","",x) for x in lines[i+1:i+10] if x.strip()]
+            if (active!="balance" or section_titles.get("balance")!="未经审计合并资产负债表"
+                or h[:3]!=["(除特别注明外,货币单位均以人民币百万元列示)",
+                           "项目2026年9月30日2025年12月31日","负债"]):
+                raise ValueError("unverified CMB balance continuation")
+            continue
         # Explicit mixed group/company titles require a verified four-column
         # ownership and date header before any values may be extracted.
         mixed=next((k for k,v in HEADINGS.items() if re.fullmatch(
@@ -493,6 +502,88 @@ def extract(text,code):
             m=re.fullmatch(r"\s*"+re.escape(label)+r"\s{2,}"+r"\s{2,}".join(["("+tok+")"]*width)+r"\s*",raw)
             if not m:return None
             return tuple(Decimal((("-"+v[1:-1]) if v.startswith("(") else v).replace(",","").replace("−","-")) for v in m.groups())
+        # Exact original balance layouts. Keep all values in Decimal and
+        # validate both reporting dates, complete amounts, and accounting
+        # identities before selecting either consolidated total.
+        if section=="balance" and key in ("assets","liabilities"):
+            hs=[re.sub(r"\s+","",x) for x in src[:15] if x.strip()]
+            title=section_titles.get("balance","")
+            def unique_total(label,width):
+                selected=[exact_amount_row(x,label,width) for x in src if re.match(r"^\s*"+re.escape(label)+r"(?=\s)",x)]
+                return selected[0] if len(selected)==1 else None
+            def checked_balance(assets,debt,equity,combined=None):
+                if any(v is None for v in (assets,debt,equity)) or any(v<0 for v in assets+debt+equity):
+                    raise ValueError("ambiguous/missing row "+key)
+                if tuple(a+b for a,b in zip(debt,equity))!=assets or (combined is not None and combined!=assets):
+                    raise ValueError("ambiguous/missing row "+key)
+                return assets if key=="assets" else debt
+            pair=None
+            if code=="sh.600036" and title=="未经审计合并资产负债表":
+                if hs[:3]!=["(除特别注明外,货币单位均以人民币百万元列示)","项目2026年9月30日2025年12月31日","资产"] or scale!=Decimal(1000000):
+                    raise ValueError("unverified CMB balance header")
+                a,d,e,c=[unique_total(l,2) for l in ("资产合计","负债合计","股东权益合计","负债及股东权益总计")]
+                if c is None:raise ValueError("ambiguous/missing row "+key)
+                pair=checked_balance(a,d,e,c)
+            if code=="sh.601997" and title=="合并及母公司资产负债表":
+                if hs[:4]!=["贵阳银行股份有限公司","单位:人民币千元","本集团本行","2026年9月30日2025年12月31日2026年9月30日2025年12月31日"] or not group_pair or scale!=Decimal(1000):
+                    raise ValueError("unverified Guiyang balance header")
+                a,d,e,c=[unique_total(l,4) for l in ("资产合计","负债合计","股东权益合计","负债及股东权益总计")]
+                if c is None:raise ValueError("ambiguous/missing row "+key)
+                pair=checked_balance(a,d,e,c)[:2]
+            if code=="sz.002966" and title=="1、合并资产负债表":
+                if hs[:4]!=["编制单位:苏州银行股份有限公司","单位:人民币元","2026年9月30日2025年12月31日","项目"] or scale!=Decimal(1):
+                    raise ValueError("unverified Suzhou balance header")
+                a,d,e=[unique_total(l,2) for l in ("资产总计","负债总计","股东权益合计")]
+                pair=checked_balance(a,d,e)
+            if code=="sh.601212" and key=="assets" and title=="合并资产负债表" and scale==Decimal(1):
+                expected=["2026年9月30日","编制单位:白银有色集团股份有限公司","单位:元币种:人民币审计类型:未经审计","项目2026年9月30日2025年12月31日"]
+                # Restore a dropped trailing zero only when both exact
+                # subtotals and the separately printed summary agree.
+                if hs[:4]==expected:
+                    matches=[x for x in src if re.match(r"^\s*资产总计(?=\s)",x)]
+                    if len(matches)==1 and exact_amount_row(matches[0],"资产总计",2) is None:
+                        m=re.fullmatch(r"\s*资产总计\s{2,}([\d,]+\.\d{2})\s{2,}([\d,]+\.\d)\s*",matches[0])
+                        cur=unique_total("流动资产合计",2);noncur=unique_total("非流动资产合计",2)
+                        if not m or cur is None or noncur is None:raise ValueError("ambiguous/missing row "+key)
+                        total=tuple(a+b for a,b in zip(cur,noncur))
+                        printed=tuple(Decimal(v.replace(",","")) for v in m.groups())
+                        summaries=[]
+                        for line in text.splitlines()[:150]:
+                            v=re.fullmatch(r"\s*总资产\s{2,}([\d,]+\.\d{2})\s{2,}([\d,]+\.\d{2})\s{2,}(-?\d+\.\d{2})\s*",line)
+                            if v:summaries.append((tuple(Decimal(x.replace(",","")) for x in v.groups()[:2]),Decimal(v[3])))
+                        if (printed!=total or min(total)<=0 or summaries!=[(total,((total[0]/total[1]-1)*100).quantize(Decimal("0.01")))]):
+                            raise ValueError("ambiguous/missing row "+key)
+                        pair=total
+            if code=="sz.000601" and title=="合并资产负债表" and scale==Decimal(1):
+                expected=["编制单位:广东韶能集团股份有限公司单位:元币种:人民币","项目2026-9-302025-12-31项目2026-9-302025-12-31","流动资产:流动负债:"]
+                if hs[:3]==expected:
+                    labels_left={"流动资产合计","非流动资产合计","资产总计"}
+                    labels_right={"流动负债合计","非流动负债合计","负债合计","股东权益合计","负债和股东权益总计"}
+                    token=r"(?:[\d,]+\.\d{2}|-)"
+                    panel=r"([\u4e00-\u9fff]+)\s{2,}("+token+r")\s{2,}("+token+r")"
+                    collected={}
+                    for raw in src:
+                        found=re.fullmatch(r"\s*"+panel+r"(?:\s{2,}"+panel+r")?\s*",raw)
+                        if not found:
+                            if any(re.search(r"(?<!\S)"+lab+r"(?=\s)",raw) for lab in labels_left|labels_right):
+                                raise ValueError("ambiguous/missing row "+key)
+                            continue
+                        groups=found.groups()
+                        for offset in (0,3):
+                            lab,x,y=groups[offset:offset+3]
+                            if lab not in labels_left|labels_right:continue
+                            # A single right-panel row must have its original
+                            # visible indentation. Two-panel rows obey order.
+                            if (lab in labels_left and offset!=0) or (lab in labels_right and offset==0 and (groups[3] is not None or len(raw)-len(raw.lstrip())<40)):
+                                raise ValueError("ambiguous/missing row "+key)
+                            if lab in collected or "-" in (x,y):raise ValueError("ambiguous/missing row "+key)
+                            collected[lab]=tuple(Decimal(v.replace(",","")) for v in (x,y))
+                    if set(collected)!=labels_left|labels_right:raise ValueError("ambiguous/missing row "+key)
+                    a,d,e,c=[collected[l] for l in ("资产总计","负债合计","股东权益合计","负债和股东权益总计")]
+                    if a!=tuple(map(sum,zip(collected["流动资产合计"],collected["非流动资产合计"]))) or d!=tuple(map(sum,zip(collected["流动负债合计"],collected["非流动负债合计"]))):
+                        raise ValueError("ambiguous/missing row "+key)
+                    pair=checked_balance(a,d,e,c)
+            if pair is not None:return [format(v*scale,".2f") for v in pair]
         hits=[]
         # Pinned 600874 original: the total's numeric row precedes its label.
         # Require both period sums to agree with unique explicit subtotals.
