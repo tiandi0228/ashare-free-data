@@ -1,0 +1,116 @@
+name: P2 financial bank profit continuation repair ledger (NO TRADES)
+on:
+  pull_request:
+    paths:
+      - 'collector/p2_financial_bank_profit_continuation_ledger.py'
+      - '.github/workflows/p2-financial-bank-profit-continuation-ledger.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify pinned bank profit continuation gain and immutable prior evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/17096200263/zip > baseline.zip
+          gh api repos/${{ github.repository }}/actions/artifacts/17096906049/zip > diagnostic.zip
+          python -m collector.p2_financial_bank_profit_continuation_ledger --baseline baseline.zip --diagnostic diagnostic.zip --out repaired
+          python - <<'PY'
+          import copy,json,zipfile
+          from pathlib import Path
+          from collector.p2_financial_bank_profit_continuation_ledger import accept,run,EXPECTED,PREVIOUS,MEMBER
+          with zipfile.ZipFile("baseline.zip") as z:
+              old=json.loads(z.read("ledger.json"))
+              queue=json.loads(z.read("queue.json"))
+          with zipfile.ZipFile("diagnostic.zip") as z:
+              report=json.loads(z.read(MEMBER))
+          new=json.loads(Path("repaired/ledger.json").read_bytes())
+          before={r["code"]:r for r in old["records"]}
+          after={r["code"]:r for r in new["records"]}
+          assert before.keys()==after.keys()
+          assert {c for c in before if before[c]!=after[c]}==EXPECTED
+          assert all(before[c]["status"]=="PDF_ONLY" and after[c]["status"]=="VALUES_RESEARCH_ONLY" for c in EXPECTED)
+          assert new["trade_gate"]=="BLOCKED" and new["historical_PIT_verified"] is False
+          assert new["orders"]==new["executable_candidates"]==[]
+          assert all(r["eligible_for_trading"] is False for r in new["records"])
+          assert new["unique_value_issuers"]==3101
+          assert all(before[c]==after[c] for c in PREVIOUS)
+          assert {k for k in old if old[k]!=new[k]}=={"records","unique_value_issuers"}
+          assert set(new)-set(old)=={"bank_profit_continuation_codes","bank_profit_continuation_sha256"}
+          def reject(label,mutate):
+              bad=copy.deepcopy(report)
+              mutate(bad)
+              try:
+                  accept(old,queue,bad)
+              except ValueError:
+                  print("REJECTED",label)
+              else:
+                  raise AssertionError("accepted "+label)
+          def gain(r):
+              return next(x for x in r["records"] if x["code"] in EXPECTED)
+          reject("trade gate open",lambda r:r.update(trade_gate="OPEN"))
+          reject("executable candidate injected",lambda r:r.update(executable_candidates=["sh.600029"]))
+          reject("orders injected",lambda r:r.update(orders=[{"code":"sh.600029"}]))
+          reject("certification promoted",lambda r:r.update(officially_certified=1))
+          reject("missing issuer",lambda r:r["records"].pop())
+          reject("original sha tampered",lambda r:gain(r).update(source_sha256="0"*64))
+          for issuer in sorted(EXPECTED):
+              reject("current net profit tampered "+issuer,lambda r:next(x for x in r["records"] if x["code"]==issuer)["values"].update(net_profit="0.00"))
+              reject("prior net profit tampered "+issuer,lambda r:next(x for x in r["records"] if x["code"]==issuer)["values"].update(prior_net_profit="0.00"))
+          for issuer in sorted(PREVIOUS):
+              reject("prior value tampered "+issuer,lambda r:next(x for x in r["records"] if x["code"]==issuer)["values"].update(revenue="0.00"))
+          reject("wrong announcement",lambda r:gain(r).update(announcement_id="0"))
+          reject("duplicate issuer",lambda r:r["records"].__setitem__(0,r["records"][1]))
+          reject("PIT promotion",lambda r:r.update(historical_PIT_verified=True))
+          reject("unexpected gain scope",lambda r:gain(r).update(status="UNRESOLVED"))
+          def previous(r):
+              return next(x for x in r["records"] if x["code"] in PREVIOUS)
+          reject("prior issuer value changed",lambda r:previous(r)["values"].update(revenue="0.00"))
+          reject("prior issuer lost",lambda r:previous(r).update(status="UNRESOLVED"))
+          reject("prior replay digest changed",lambda r:r.update(baseline_sha256="0"*64))
+          def altered_baseline():
+              bad=copy.deepcopy(old)
+              p=next(x for x in bad["records"] if x["code"] in PREVIOUS)
+              p["versions"][0]["value_versions"][0]["revenue"]="0.00"
+              try:
+                  accept(bad,queue,report)
+              except ValueError:
+                  print("REJECTED","prior ledger tampered")
+              else:
+                  raise AssertionError("accepted prior ledger tamper")
+          altered_baseline()
+          bad=copy.deepcopy(old)
+          bad["wrapped_profit_repair_sha256"]="0"*64
+          try:
+              accept(bad,queue,report)
+          except ValueError:
+              print("REJECTED prior wrapped profit pin tampered")
+          else:
+              raise AssertionError("accepted prior wrapped profit pin tamper")
+          for filename,baseline_path,diagnostic_path in (("baseline.zip","tampered.zip","diagnostic.zip"),("diagnostic.zip","baseline.zip","tampered.zip")):
+              tampered=Path("tampered.zip")
+              tampered.write_bytes(Path(filename).read_bytes()+b"tamper")
+              try:
+                  run(Path(baseline_path),Path(diagnostic_path))
+              except ValueError as err:
+                  assert "archive digest mismatch" in str(err)
+                  print("REJECTED archive digest changed",filename)
+              else:
+                  raise AssertionError("accepted altered archive "+filename)
+              finally:
+                  tampered.unlink()
+          print("Bank profit continuation prior records preserved:",len(before)-len(EXPECTED))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2-financial-bank-profit-continuation-ledger
+          path: repaired/
+          if-no-files-found: error
