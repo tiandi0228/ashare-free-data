@@ -762,6 +762,85 @@ def extract(text,code):
                     or net!=tuple(x+y for x,y in zip(owner,minority))):
                     fail_wrap()
                 return [format(v*scale,".2f") for v in net]
+        # Two Q3 banks repeat net profit on a continuation page. Do
+        # not deduplicate merely because the visible two amounts match:
+        # verify the cumulative header, both full rows, signed tax and
+        # ownership decomposition (including the standalone bank columns).
+        if section=="income" and key=="net_profit" and code in ("sh.601825","sh.601998"):
+            def bank_fail():
+                raise ValueError("ambiguous/missing row net_profit")
+            raw=[x for x in src if x.strip()]
+            cp=lambda x:re.sub(r"\s+","",x)
+            shanghai=code=="sh.601825"
+            width=2 if shanghai else 4
+            hs=[cp(x) for x in raw[:12]]
+            if shanghai:
+                h=["2026年1-9月","编制单位:上海农村商业银行股份有限公司",
+                   "单位:人民币千元","2026年1月1日至2025年1月1日至",
+                   "项目9月30日止期间9月30日止期间","(未经审计)(未经审计)"]
+                if (section_titles["income"]!="合并利润表" or mixed_layout or four_periods
+                    or period_pair is not None or scale!=Decimal(1000) or hs[:6]!=h):
+                    bank_fail()
+            else:
+                h=["本集团本行","2026年2025年2026年2025年","1-9月"*4]
+                if (section_titles["income"]!="合并及银行利润表" or not group_pair
+                    or mixed_pair!=(0,1) or mixed_width!=4 or scale!=Decimal(1000000)
+                    or hs[0]!="截至2026年9月30日止9个月期间"
+                    or not any(hs[j:j+3]==h for j in range(len(hs)-2))):
+                    bank_fail()
+            pos=[j for j,x in enumerate(raw) if cp(x).startswith("五、净利润")]
+            total_pos=[j for j,x in enumerate(raw) if cp(x).startswith("四、利润总额")]
+            tax_pos=[j for j,x in enumerate(raw) if cp(x).startswith("减:所得税费用")]
+            if len(pos)!=2 or len(total_pos)!=1 or len(tax_pos)!=1:
+                bank_fail()
+            a,b=pos
+            if a<2 or total_pos!=[a-2] or tax_pos!=[a-1] or not 3<=b-a<=30:
+                bank_fail()
+            def amt(j,label,w=width):
+                if j>=len(raw):
+                    bank_fail()
+                v=exact_amount_row(raw[j],label,w)
+                if v is None:
+                    bank_fail()
+                return v
+            total=amt(a-2,"四、利润总额")
+            tax=amt(a-1,"减:所得税费用")
+            first,second=amt(a,"五、净利润"),amt(b,"五、净利润")
+            if first!=second or any(x>0 for x in tax) or first!=tuple(x+y for x,y in zip(total,tax)):
+                bank_fail()
+            between=[cp(x) for x in raw[a+1:b]]
+            if shanghai:
+                if (not between or between[0]!="(续)" or between.count("(续)")!=1
+                    or between[-3:]!=h[-3:] or b+7>=len(raw)
+                    or cp(raw[b+1])!="(一)按经营持续性分类:"
+                    or cp(raw[b+3])!="2.终止经营净利润--"
+                    or cp(raw[b+4])!="(二)按所有权归属分类:"
+                    or not cp(raw[b+7]).startswith("六、其他综合收益的税后净额")):
+                    bank_fail()
+                continuing=amt(b+2,"1.持续经营净利润")
+                owner=amt(b+5,"1.归属于母公司股东的净利润")
+                minority=amt(b+6,"2.少数股东损益")
+            else:
+                if (between.count("截至2026年9月30日止9个月期间")!=1
+                    or not any(between[j:j+3]==h for j in range(len(between)-2))
+                    or between[-2:]!=["1-9月"*4,"(未经审计)"*4]
+                    or b+5>=len(raw) or cp(raw[b+2])!="归属于:"
+                    or not cp(raw[b+5]).startswith("六、其他综合收益税后净额")):
+                    bank_fail()
+                continuing=amt(b+1,"持续经营净利润")
+                owner=amt(b+3,"本行股东的净利润")
+                # The two bank-only minority columns are explicit dashes,
+                # while the consolidated minority columns must be numbers.
+                m=re.fullmatch(r"(.*)\s{2,}-\s{2,}-\s*",raw[b+4])
+                if not m:
+                    bank_fail()
+                pair=exact_amount_row(m[1],"少数股东损益",2)
+                if pair is None:
+                    bank_fail()
+                minority=pair+(Decimal(0),Decimal(0))
+            if continuing!=first or first!=tuple(x+y for x,y in zip(owner,minority)):
+                bank_fail()
+            return [format(v*scale,".2f") for v in first[:2]]
         # Exact original balance layouts. Keep all values in Decimal and
         # validate both reporting dates, complete amounts, and accounting
         # identities before selecting either consolidated total.

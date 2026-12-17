@@ -831,5 +831,86 @@ class AdditionalWrappedProfitTest(unittest.TestCase):
                 extract(self.doc(code).replace("200.00  500.00","200.01  500.00"),code)
 
 
+class BankProfitContinuationTest(unittest.TestCase):
+    def shanghai(self):
+        h=["2026 年 1-9 月","编制单位:上海农村商业银行股份有限公司",
+           "单位:人民币千元","2026 年 1 月 1 日至 2025 年 1 月 1 日至",
+           "项目  9 月 30 日止期间  9 月 30 日止期间","(未经审计)  (未经审计)"]
+        return "\n".join(["601825 2026年第三季度报告",
+            "合并资产负债表","单位:人民币千元","资产总计  200,000  180,000","负债合计  150,000  140,000",
+            "合并利润表",*h,"一、营业收入  103,100  100,668",
+            "四、利润总额  13,267,973  12,999,372","减:所得税费用  (2,334,611)  (2,185,624)",
+            "五、净利润  10,933,362  10,813,748","(续)","17",*h,
+            "五、净利润  10,933,362  10,813,748",
+            "(一)按经营持续性分类:","1.持续经营净利润  10,933,362  10,813,748",
+            "2.终止经营净利润  -  -","(二)按所有权归属分类:",
+            "1.归属于母公司股东的净利润  10,679,269  10,567,377","2.少数股东损益  254,093  246,371",
+            "六、其他综合收益的税后净额  (706,181)  (4,290,782)",
+            "合并现金流量表","单位:人民币千元","经营活动产生的现金流量净额  5,000  4,000"])
+
+    def citic(self, quarter=True):
+        unit="(金额单位为人民币百万元)"
+        owners="本集团 本行"
+        years="2026 年 2025 年 2026 年 2025 年"
+        h=["截至2026年9月30日止9个月期间",unit,owners,years,"1-9 月 "*4,"(未经审计) "*4]
+        body=["四、利润总额  66,694  65,471  58,569  57,648",
+              "减:所得税费用  (10,537)  (11,204)  (8,954)  (9,807)",
+              "五、净利润  56,157  54,267  49,615  47,841"]
+        end=["五、净利润  56,157  54,267  49,615  47,841",
+             "持续经营净利润  56,157  54,267  49,615  47,841","归属于:",
+             "本行股东的净利润  55,293  53,391  49,615  47,841",
+             "少数股东损益  864  876  -  -",
+             "六、其他综合收益税后净额  (6,457)  (12,756)  (792)  (11,944)"]
+        q=["合并利润表及利润表","截至2026年9月30日止3个月期间",unit,owners,years,"7-9 月 "*4,
+           "一、营业收入  40,000  30,000  20,000  10,000","五、净利润  17,978  17,193  15,920  14,741"] if quarter else []
+        return "\n".join(["601998 2026年第三季度报告",
+            "合并资产负债表及资产负债表","2026年9月30日",unit,owners,years,"9月30日 12月31日 9月30日 12月31日",
+            "资产总计  200,000  180,000  160,000  150,000","负债合计  150,000  140,000  130,000  120,000",
+            "合并利润表及利润表",*h,"一、营业收入  103,100  100,668  90,000  80,000",*body,
+            "此财务报表已于 2026 年 10 月 29 日获本行董事会批准。",
+            "合并利润表及利润表(续)",*h,*end,*q,
+            "合并现金流量表及现金流量表",*h,"经营活动产生的现金流量净额  5,000  4,000  3,000  2,000"])
+
+    def test_two_bank_repeated_profit_and_scales(self):
+        for code,doc,want in (("sh.601825",self.shanghai(),("10933362000.00","10813748000.00")),
+                              ("sh.601998",self.citic(),("56157000000.00","54267000000.00"))):
+            with self.subTest(code=code):
+                v=extract(doc,code)
+                self.assertEqual((v["net_profit"],v["prior_net_profit"]),want)
+
+    def test_shanghai_reject_duplicate_and_tamper(self):
+        for old,new in (("(续)","其他说明"),
+                        ("254,093  246,371","254,094  246,371"),
+                        ("(2,334,611)","2,334,611"),
+                        ("2.终止经营净利润  -  -","2.终止经营净利润  1  -"),
+                        ("五、净利润  10,933,362  10,813,748","五、净利润  10,933,362  10,813,748\n五、净利润  10,933,362  10,813,748")):
+            with self.subTest(old=old),self.assertRaisesRegex(ValueError,"row net_profit"):
+                extract(self.shanghai().replace(old,new,1),"sh.601825")
+        doc=self.shanghai()
+        n=doc.rindex("2026 年 1 月 1 日至 2025 年 1 月 1 日至")
+        with self.assertRaisesRegex(ValueError,"row net_profit"):
+            extract(doc[:n]+doc[n:].replace("2026 年 1 月 1 日至 2025 年 1 月 1 日至","2025 年 1 月 1 日至 2026 年 1 月 1 日至",1),"sh.601825")
+
+    def test_citic_reject_four_column_and_minority_tampering(self):
+        doc=self.citic()
+        for old,new in (("49,615  47,841","49,616  47,841"),
+                        ("864  876  -  -","864  876  1  -"),
+                        ("55,293  53,391","55,294  53,391"),
+                        ("(8,954)","8,954"),
+                        ("持续经营净利润  56,157","持续经营净利润  56,158"),
+                        ("归属于:","其他:")):
+            with self.subTest(old=old),self.assertRaisesRegex(ValueError,"row net_profit"):
+                extract(doc.replace(old,new,1),"sh.601998")
+
+    def test_citic_reject_swapped_continuation_owner_and_period(self):
+        doc=self.citic()
+        n=doc.index("合并利润表及利润表(续)")
+        for old,new in (("本集团 本行","本行 本集团"),
+                        ("1-9 月 1-9 月 1-9 月 1-9 月","7-9 月 7-9 月 7-9 月 7-9 月"),
+                        ("2026 年 2025 年 2026 年 2025 年","2025 年 2026 年 2025 年 2026 年")):
+            with self.subTest(old=old), self.assertRaises(ValueError):
+                extract(doc[:n]+doc[n:].replace(old,new,1),"sh.601998")
+
+
 if __name__ == "__main__":
     unittest.main()
