@@ -841,6 +841,94 @@ def extract(text,code):
             if continuing!=first or first!=tuple(x+y for x,y in zip(owner,minority)):
                 bank_fail()
             return [format(v*scale,".2f") for v in first[:2]]
+        # Four Q3 operating cash-flow originals with signed, split or
+        # alternate net labels. Require the observed consolidated cumulative
+        # title/header and all component/subtotal identities for both periods.
+        # Do not infer a missing net value from subtotals.
+        cash_issuers={
+            "sh.601618":"中国冶金科工股份有限公司",
+            "sh.601668":"中国建筑股份有限公司",
+            "sz.000002":"万科企业股份有限公司",
+            "sz.000750":"国海证券股份有限公司",
+        }
+        if section=="cash" and key=="operating_cash_flow" and code in cash_issuers:
+            def cash_fail():
+                raise ValueError("ambiguous/missing row operating_cash_flow")
+            raw=[x for x in src if x.strip()]
+            cp=lambda x:re.sub(r"\s+","",x)
+            hs=[cp(x) for x in raw[:8]]
+            title=section_titles["cash"]
+            issuer=cash_issuers[code]
+            if code.startswith("sh."):
+                period="(1-9月)(1-9月)"+("(经重述)" if code=="sh.601668" else "")
+                header=["2026年1—9月","编制单位:"+issuer,
+                        "单位:千元币种:人民币审计类型:未经审计",
+                        "2026年前三季度2025年前三季度","项目",period]
+                verified=title=="合并现金流量表" and scale==Decimal(1000)
+            elif code=="sz.000002":
+                header=["单位:元","项目本期发生额上期发生额"]
+                verified=title=="3、合并年初到报告期末现金流量表" and scale==Decimal(1)
+            else:
+                header=["编制单位:"+issuer+"单位:人民币元","项目2026年1-9月2025年1-9月"]
+                verified=title=="合并现金流量表(未经审计)" and scale==Decimal(1)
+            if not verified or mixed_layout or hs[:len(header)]!=header:
+                cash_fail()
+            starts=[j for j,x in enumerate(raw) if cp(x)=="一、经营活动产生的现金流量:"]
+            ends=[j for j,x in enumerate(raw) if cp(x)=="二、投资活动产生的现金流量:"]
+            inflow=[j for j,x in enumerate(raw) if cp(x).startswith("经营活动现金流入小计")]
+            outflow=[j for j,x in enumerate(raw) if cp(x).startswith("经营活动现金流出小计")]
+            nets=[j for j,x in enumerate(raw) if cp(x).startswith(("经营活动产生的现金流量净","经营活动产生/使用的现金流量净"))]
+            if (not all(len(z)==1 for z in (starts,ends,inflow,outflow,nets))
+                or starts[0]!=len(header) or not starts[0]<inflow[0]<outflow[0]<nets[0]<ends[0]):
+                cash_fail()
+            a,b,c,d,e=starts[0],inflow[0],outflow[0],nets[0],ends[0]
+            recv=["销售商品、提供劳务收到的现金","收到的税费返还","收到其他与经营活动有关的现金"]
+            paid=["购买商品、接受劳务支付的现金","支付给职工及为职工支付的现金",
+                  "支付的各项税费","支付其他与经营活动有关的现金"]
+            if code=="sz.000002":
+                recv.remove("收到的税费返还")
+                paid[1]="支付给职工以及为职工支付的现金"
+            if code=="sz.000750":
+                recv=["收取利息、手续费及佣金的现金","回购业务资金净增加额","融出资金净减少额",
+                      "代理买卖证券收到的现金净额","收到其他与经营活动有关的现金"]
+                paid=["为交易目的而持有的金融工具净增加额","支付利息、手续费及佣金的现金",
+                      "拆入资金净减少额","融出资金净增加额","支付给职工以及为职工支付的现金",
+                      "支付的各项税费","支付其他与经营活动有关的现金"]
+            def subtotal(j,label):
+                result=exact_amount_row(raw[j],label,2)
+                if result is None or any(v<0 for v in result):
+                    cash_fail()
+                return result
+            def components(start,end,labels):
+                if end-start!=len(labels):
+                    cash_fail()
+                amounts=[]
+                for line,label in zip(raw[start:end],labels):
+                    # Only component lines can contain a printed dash,
+                    # signifying no amount; subtotal and net must be numeric.
+                    if code=="sz.000750":
+                        line=re.sub(r"(?<=\s)-(?=\s|$)","0",line)
+                    pair=exact_amount_row(line,label,2)
+                    if pair is None or any(v<0 for v in pair):
+                        cash_fail()
+                    amounts.append(pair)
+                return tuple(sum(v) for v in zip(*amounts))
+            inc=subtotal(b,"经营活动现金流入小计")
+            out=subtotal(c,"经营活动现金流出小计")
+            if inc!=components(a+1,b,recv) or out!=components(b+1,c,paid):
+                cash_fail()
+            if code=="sh.601668":
+                if d!=c+1 or e!=d+3 or cp(raw[d])!="经营活动产生的现金流量净" or cp(raw[d+2])!="额":
+                    cash_fail()
+                net=exact_amount_row("金额  "+raw[d+1].strip(),"金额",2)
+            else:
+                if d!=c+1 or e!=d+1:
+                    cash_fail()
+                label="经营活动产生/使用的现金流量净额" if code=="sz.000750" else "经营活动产生的现金流量净额"
+                net=exact_amount_row(raw[d],label,2)
+            if net is None or net!=tuple(x-y for x,y in zip(inc,out)):
+                cash_fail()
+            return [format(v*scale,".2f") for v in net]
         # Exact original balance layouts. Keep all values in Decimal and
         # validate both reporting dates, complete amounts, and accounting
         # identities before selecting either consolidated total.
