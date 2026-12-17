@@ -728,5 +728,108 @@ class SplitProfitEvidenceTest(unittest.TestCase):
                 extract(doc.replace(old,new),"sh.600029")
 
 
+class AdditionalWrappedProfitTest(unittest.TestCase):
+    ISSUERS={
+        "sh.603055":("浙江台华新材料集团股份有限公司","9 / 18"),
+        "sh.603062":("麦加芯彩新材料科技(上海)股份有限公司",None),
+        "sh.603879":("永悦科技股份有限公司","10 / 13"),
+        "sz.000757":("四川浩物机电股份有限公司","9"),
+        "sz.002176":("江西特种电机股份有限公司","8"),
+    }
+
+    def doc(self,code):
+        issuer,page=self.ISSUERS[code]
+        page_lines=[page,issuer+" 2026 年第三季度报告"]
+        sh=code.startswith("sh.")
+        total_prefix="四、利润总额(亏损总额以“-”"
+        net_prefix="五、净利润(净亏损以“-”号"
+        rows=[]
+        if code=="sh.603062":
+            rows+= [total_prefix+"号  2,200.00","  -1,100.00","填列)"]
+        else:
+            extra,suffix={"sz.000757":("号填","列)"),"sz.002176":("号","填列)")}.get(code,("","号填列)"))
+            rows+=[total_prefix+extra,"  -1,100.00  2,200.00",suffix]
+        rows+=["减:所得税费用  -100.00  200.00"]
+        if code=="sh.603062":
+            rows+=[net_prefix+"填  2,000.00","  -1,000.00","列)"]
+        elif sh:
+            rows+=[net_prefix,"  -1,000.00  2,000.00","填列)"]
+        else:
+            rows+=[net_prefix+"填  -1,000.00  2,000.00",*page_lines,"列)"]
+        loss,suffix={"sh.603062":("净亏损","以“-”号填列)"),
+                     "sh.603055":("净亏","损以“-”号填列)"),
+                     "sh.603879":("净亏","损以“-”号填列)")}.get(code,("净亏损以","“-”号填列)"))
+        rows+=["(一)按经营持续性分类","1.持续经营净利润("+loss,
+               "  -1,000.00  2,000.00",suffix,"2.终止经营净利润("+loss,suffix]
+        if code=="sh.603879":
+            rows+=page_lines
+        rows+=["(二)按所有权归属分类"]
+        if code in ("sh.603055","sh.603879"):
+            rows+=["1.归属于母公司股东的","  -1,200.00  1,500.00","净利润(净亏损以“-”号填列)"]
+            if code=="sh.603055":
+                rows+=page_lines
+            rows+=["2.少数股东损益(净亏损","  200.00  500.00","以“-”号填列)"]
+        elif code=="sh.603062":
+            rows+=["1.归属于母公司股东的净利","  -1,000.00  2,000.00","润(净亏损以“-”号填列)",
+                   "2.少数股东损益(净亏损以","“-”号填列)"]
+        else:
+            blank=code=="sz.000757"
+            rows+=["1.归属于母公司股东的净利润",
+                   "  -1,000.00  2,000.00" if blank else "  -1,200.00  1,500.00",
+                   "(净亏损以“-”号填列)"]
+            if blank:
+                rows+=["2.少数股东损益(净亏损以","“-”号填列)"]
+            else:
+                rows+=["2.少数股东损益(净亏损以“-”","  200.00  500.00","号填列)"]
+        if sh:
+            return SplitProfitEvidenceTest().original(code,issuer,"元",rows)
+        header=["单位:元","项目  本期发生额  上期发生额"]
+        if code=="sz.002176":
+            header.insert(1,"7")
+            header.insert(2,issuer+" 2026 年第三季度报告")
+        return "\n".join([code[-6:]+" 2026年第三季度报告",
+            "合并资产负债表","单位:人民币元","资产总计  200,000  180,000","负债合计  150,000  140,000",
+            "2、合并年初到报告期末利润表",*header,
+            "其中:营业收入  103,100  100,668",*rows,"六、其他综合收益的税后净额",
+            "合并现金流量表","单位:人民币元","经营活动产生的现金流量净额  5,000  4,000"])
+
+    def test_all_five_wrapped_layouts(self):
+        for code in self.ISSUERS:
+            with self.subTest(code=code):
+                v=extract(self.doc(code),code)
+                self.assertEqual((v["net_profit"],v["prior_net_profit"]),("-1000.00","2000.00"))
+
+    def test_reject_changed_tax_and_duplicate_ownership(self):
+        for code in self.ISSUERS:
+            doc=self.doc(code)
+            for old,new in (("-100.00  200.00","-101.00  200.00"),
+                            ("(二)按所有权归属分类","(二)按所有权归属分类\n(二)按所有权归属分类"),
+                            ("1.持续经营净利润(","1.其他净利润("),
+                            ("2.终止经营净利润(","2.其他经营净利润("),
+                            ("-1,000.00  2,000.00","2,000.00  -1,000.00")):
+                with self.subTest(code=code,old=old),self.assertRaises(ValueError):
+                    extract(doc.replace(old,new,1),code)
+
+    def test_reject_page_or_issuer_mismatch(self):
+        for code,(issuer,page) in self.ISSUERS.items():
+            doc=self.doc(code)
+            if page:
+                with self.subTest(code=code),self.assertRaises(ValueError):
+                    extract(doc.replace(page+"\n"+issuer,page+"\n"+"其他公司",1),code)
+
+    def test_blank_minority_cannot_hide_disagreement(self):
+        for code in ("sh.603062","sz.000757"):
+            doc=self.doc(code)
+            # Mutate only the last occurrence (ownership amount).
+            idx=doc.rindex("-1,000.00  2,000.00")
+            with self.subTest(code=code),self.assertRaisesRegex(ValueError,"row net_profit"):
+                extract(doc[:idx]+doc[idx:].replace("-1,000.00  2,000.00","-999.00  2,000.00",1),code)
+
+    def test_explicit_minority_must_reconcile(self):
+        for code in ("sh.603055","sh.603879","sz.002176"):
+            with self.subTest(code=code),self.assertRaisesRegex(ValueError,"row net_profit"):
+                extract(self.doc(code).replace("200.00  500.00","200.01  500.00"),code)
+
+
 if __name__ == "__main__":
     unittest.main()
